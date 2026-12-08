@@ -151,7 +151,11 @@ function toast(msg){const t=document.createElement("div");t.className="toast";t.
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
 /* ============ estado ============ */
-const PERFIS={consulta:"Consulta",operador:"Operador",gestor:"Gestor",administrador:"Administrador"};
+const PERFIS={consulta:"Consulta",operador:"Operador",gestor:"Gestor",administrador:"Administrador",bloqueado:"Bloqueado"};
+const PERM_MATRIZ=[["Visualizar, filtrar, exportar e imprimir",["consulta","operador","gestor","administrador"]],["Importar IP e abrir competência de PP",["operador","gestor","administrador"]],
+ ["Editar faturas de PP",["operador","gestor","administrador"]],["Cadastrar/editar parcelamentos",["operador","gestor","administrador"]],["Correções e créditos/débitos",["operador","gestor","administrador"]],
+ ["Encerrar parcelamentos (senha + motivo)",["gestor","administrador"]],["Excluir competência de IP",["administrador"]],["Municípios e colunas de impressão",["administrador"]],
+ ["Gestão de usuários e perfis",["administrador"]],["Auditagem",["administrador"]]];
 const PODE={
   importar:["operador","gestor","administrador"],editar:["operador","gestor","administrador"],
   encerrar:["gestor","administrador"],admin:["administrador"]};
@@ -160,7 +164,7 @@ const S={db:null,user:null,dl:null,
   mun:[],munBy:new Map(),munByName:new Map(),
   ip:{},parc:[],perfis:{},predios:{},predUnsub:null,predComp:null,names:{},
   corr:[],coment:[],openCom:null,
-  lanc:[],ppComps:{},ppLoaded:false,printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
+  lanc:[],senhasIdx:{},acessos:{},ppComps:{},ppLoaded:false,printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
   ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
       pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
@@ -267,10 +271,11 @@ function computePerfil(){
   $("#whoName").textContent=S.names[S.me.id]||(S.user?"Você":"Visitante");
   $("#tabAud").style.display=can("admin")?"":"none";
   if(can("admin")&&S.db&&!S.audSub){S.audSub=true;
+    S.db.collection("senhas").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();if(x.uid)o[x.uid]=x.em||1});S.senhasIdx=o;if(S.ui.tab==="config")render()},()=>{});
     const subs={},evs={};
     const rebuild=()=>{S.aud=Object.values(evs).flat().sort((x,y)=>y.em-x.em);S.audLoaded=true;if(S.ui.tab==="auditagem")render();};
     const onE=e=>{S.audLoaded=true;S.audErr=e?.message||String(e);if(S.ui.tab==="auditagem")render();};
-    S.db.collection("auditoria").onSnapshot(q=>{S.audErr=null;q.docs.forEach(d=>{const u=d.data().uid;if(!u||subs[u])return;
+    S.db.collection("auditoria").onSnapshot(q=>{S.audErr=null;q.docs.forEach(d=>{const x=d.data();if(x.uid)S.acessos[x.uid]=x.ultimo||0});if(S.ui.tab==="config")render();q.docs.forEach(d=>{const u=d.data().uid;if(!u||subs[u])return;
       subs[u]=S.db.collection(`auditoria/${u}/ev`).onSnapshot(qq=>{evs[u]=qq.docs.flatMap(x=>x.data().events||[]);rebuild()},onE)});rebuild()},onE);}
 }
 function subPredios(){
@@ -297,6 +302,7 @@ let renderQ=false;
 function render(){if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{renderQ=false;doRender()})}
 function doRender(){
   const m=$("#main"),t=S.ui.tab;
+  if(S.me.perfil==="bloqueado"){m.innerHTML=`<div class="card empty" style="padding:40px"><b>Acesso bloqueado.</b><br>Seu usuário foi bloqueado no GFA. Fale com um administrador.</div>`;return}
   const keepFocus=document.activeElement&&document.activeElement.id;const selS=document.activeElement?.selectionStart;
   if(t==="ip")m.innerHTML=viewIP();else if(t==="predios")m.innerHTML=viewPredios();
   else if(t==="parcelamentos")m.innerHTML=viewParc();else if(t==="correcoes")m.innerHTML=viewCorr();else if(t==="creditos-debitos")m.innerHTML=viewLanc();else if(t==="auditagem")m.innerHTML=viewAud();else m.innerHTML=viewConfig();
@@ -435,6 +441,7 @@ function parcAtivosPredios(cod,comp){
 }
 function predRows(){
   const f=S.ui.pr,c=Number(f.comp),q=norm(f.q);
+  if(S.db&&S.ppLoaded&&!S.ppComps[c])return[];
   let rows=S.mun.map(m=>{const it=S.predios[m.cod]||{};const ps=parcAtivosPredios(m.cod,c);
     const parc=ps.reduce((s,p)=>s+(p.valor||0),0);
     const info=ps.map(p=>p.ini&&p.parcelas?`${monthsDiff(mmaaToComp(p.ini),c)+1}/${p.parcelas}`:"").filter(Boolean).join(", ");
@@ -476,7 +483,7 @@ function viewPredios(){
   const cell=(r,k)=>ed?`<input class="cell" id="c_${esc(r.cod)}_${k}" data-cod="${esc(r.cod)}" data-f="${k}" value="${r[k]?esc(N2.format(r[k])):""}" placeholder="0,00">`:esc(fm(r[k]));
   h+=rows.map(r=>`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.reg)}</td>
     <td class="num">${cell(r,"fat")}</td><td class="num">${r.corr?`${fm(r.corrV)} ${corrCell(f.comp,r.cod)}<div class="sub ${r.corrD<0?"neg":""}">dif. ${fm(r.corrD)}</div>`:'<span class="zero">—</span>'}</td><td class="num">${fm(r.parc)}${r.info?` <span class="sub">${esc(r.info)}</span>`:""}</td>
-    <td class="num">${lancCell(f.comp,r.cod,"DÉBITO")}</td><td class="num">${lancCell(f.comp,r.cod,"CRÉDITO")}</td><td class="num${r.total<0?" neg":""}"><b>${fm(r.total)}</b></td></tr>`).join("")||`<tr><td colspan="9" class="empty">${S.mun.length?"Nenhum município com esses filtros.":"Lista de municípios vazia — cadastre em Configurações."}</td></tr>`;
+    <td class="num">${lancCell(f.comp,r.cod,"DÉBITO")}</td><td class="num">${lancCell(f.comp,r.cod,"CRÉDITO")}</td><td class="num${r.total<0?" neg":""}"><b>${fm(r.total)}</b></td></tr>`).join("")||`<tr><td colspan="9" class="empty">${S.db&&S.ppLoaded&&!S.ppComps[Number(f.comp)]?`Competência ${esc(f.comp||"")} não aberta — sem registros. Use “Nova competência” para abri-la.`:S.mun.length?"Nenhum município com esses filtros.":"Lista de municípios vazia — cadastre em Configurações."}</td></tr>`;
   h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num">${fm(sum("fat"))}</td><td class="num">${fm(sum("corrV"))} <span class="sub">(${sum("corr")})</span><div class="sub">dif. ${fm(sum("corrD"))}</div></td><td class="num">${fm(sum("parc"))}</td><td class="num">${fm(sum("deb"))} <span class="sub">(${sum("nDeb")})</span></td><td class="num">${fm(sum("cred"))} <span class="sub">(${sum("nCred")})</span></td><td class="num">${fm(sum("total"))}</td></tr></tfoot></table></div></div>
 `;
   return h;
@@ -916,25 +923,57 @@ function buildPdf(d,all){
 }
 
 /* ============ ABA CONFIGURAÇÕES ============ */
+function permMatriz(){const ps=["consulta","operador","gestor","administrador"];
+  return`<div class="card"><table class="g"><thead><tr><th>Permissão</th>${ps.map(p=>`<th style="text-align:center">${PERFIS[p]}</th>`).join("")}</tr></thead><tbody>
+  ${PERM_MATRIZ.map(([l,ok])=>`<tr><td>${esc(l)}</td>${ps.map(p=>`<td style="text-align:center">${ok.includes(p)?'<b style="color:#1a7f37">✓</b>':'<span class="zero">—</span>'}</td>`).join("")}</tr>`).join("")}
+  <tr><td>Bloqueado</td><td colspan="4" class="sub" style="text-align:center">sem acesso a nenhuma aba</td></tr></tbody></table></div>`}
+function usuariosLista(){
+  const ids=new Set([...Object.keys(S.perfis),...Object.keys(S.senhasIdx),...Object.keys(S.acessos)]);if(S.me.id)ids.add(S.me.id);
+  return[...ids].filter(Boolean).map(i=>{const atr=S.perfis[i];const own=i===S.me.id&&S.me.owner;
+    return{id:i,nome:nameOf(i),perfil:own?"administrador":(atr||"padrão"),atr:!!atr,own,senha:S.senhasIdx[i]||0,ultimo:S.acessos[i]||0}});
+}
+function viewUsuarios(){
+  const U=S.ui.usr||(S.ui.usr={q:"",perfil:""});
+  const all=usuariosLista();resolveNames(all.map(u=>u.id));
+  const q=norm(U.q);let rows=all.filter(u=>(!q||norm(u.nome).includes(q))&&(!U.perfil||u.perfil===U.perfil)).sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
+  const cnt=k=>all.filter(u=>u.perfil===k).length;
+  const dt=v=>v>1?new Date(v).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"";
+  const opts=(sel,dis)=>`${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${sel===k?" selected":""}>${v}</option>`).join("")}`;
+  return`<div style="max-width:1150px">
+  <div class="sec-title"><h2>Usuários e perfis</h2><span class="sub">${all.length} usuário(s) conhecido(s) · ${Object.keys(PERFIS).map(k=>`${PERFIS[k]}: ${cnt(k)}`).join(" · ")} · Padrão: ${cnt("padrão")}</span></div>
+  <div class="card pad" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative">
+    <b>Adicionar usuário</b><input type="text" id="uSearch" placeholder="Buscar pessoa por nome…" style="flex:1;min-width:220px">
+    <label class="sub">com perfil <select id="uNovoPerfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${(S.ui.usrNovo||"operador")===k?" selected":""}>${v}</option>`).join("")}</select></label>
+    <div id="uHits"></div></div>
+  <div class="card" style="margin-top:12px">
+   <div class="pad" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" id="uFiltro" placeholder="Filtrar por nome…" value="${esc(U.q)}" style="flex:1;min-width:200px">
+    <select id="uFiltroPerfil"><option value="">Todos os perfis</option>${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${U.perfil===k?" selected":""}>${v}</option>`).join("")}<option value="padrão"${U.perfil==="padrão"?" selected":""}>Padrão (sem atribuição)</option></select>
+    <span class="sub">${rows.length} exibido(s)</span></div>
+   <table class="g"><thead><tr><th>Usuário</th><th>Perfil</th><th>Origem</th><th>Senha de confirmação</th><th>Último acesso</th><th></th></tr></thead><tbody>
+   ${rows.map(u=>{const self=u.id===S.me.id;const lock=u.own||self;
+     return`<tr${u.perfil==="bloqueado"?' style="opacity:.65"':""}><td>${esc(u.nome)}${self?' <span class="sub">(você)</span>':""}</td>
+     <td>${lock?`<span class="badge">${esc(PERFIS[u.perfil]||"Padrão")}</span>`:`<select data-perf="${esc(u.id)}">${u.atr?"":'<option value="" selected>Padrão</option>'}${opts(S.perfis[u.id])}</select>`}</td>
+     <td class="sub">${u.own?"dono do artefato":u.atr?"atribuído":"padrão (Operador/Consulta)"}</td>
+     <td>${u.senha?`<span class="sub">definida${dt(u.senha)?" em "+dt(u.senha):""}</span>`:'<span class="zero">não definida</span>'}</td>
+     <td class="sub">${dt(u.ultimo)||"—"}</td>
+     <td style="text-align:right;white-space:nowrap">${u.senha?`<button class="btn sm" data-rpw="${esc(u.id)}">Redefinir senha</button> `:""}${!lock&&u.perfil!=="bloqueado"?`<button class="btn sm" data-blq="${esc(u.id)}">Bloquear</button> `:""}${!lock&&u.atr?`<button class="btn sm danger" data-rmperf="${esc(u.id)}">Remover perfil</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="6" class="empty">Nenhum usuário com esses filtros.</td></tr>`}
+   </tbody></table>
+   <div class="pad sub">Usuários sem perfil atribuído recebem o padrão: Operador se podem editar o artefato, Consulta se só visualizam. O dono é sempre Administrador. Você não pode alterar o próprio perfil. Usuários aparecem aqui ao receberem perfil, definirem senha ou acessarem o sistema.</div></div>
+  <div class="sec-title"><h2>Permissões por perfil</h2></div>${permMatriz()}</div>`;
+}
 function viewConfig(){
   const adm=can("admin")&&!!S.db;
   const ids=Object.keys(S.perfis);resolveNames(ids);
   const sub=S.ui.cfg||"acesso";
-  const tabs=[["acesso","Acesso e perfis"],["impressao","Impressão"],["municipios","Municípios"]];
+  const tabs=[["acesso","Meu acesso"],...(adm?[["usuarios","Usuários e perfis"]]:[]),["impressao","Impressão"],["municipios","Municípios"]];
   let h=`<nav class="subtabs">${tabs.map(([k,l])=>`<button class="${k===sub?"on":""}" data-cfg="${k}">${l}</button>`).join("")}</nav>`;
-  if(sub==="acesso")h+=`<div style="max-width:820px">
+  if(sub==="usuarios"&&adm)h+=viewUsuarios();
+  else if(sub==="acesso"||sub==="usuarios")h+=`<div style="max-width:820px">
    <div class="sec-title"><h2>Meu acesso</h2></div>
-   <div class="card pad">Perfil: <span class="badge">${PERFIS[S.me.perfil]}</span>${S.me.owner?' <span class="sub">(dono do artefato)</span>':""}
-   <ul class="tight sub" style="margin-top:8px">
-    <li>Consulta: visualiza e exporta.</li><li>Operador: + importa planilhas, edita valores de prédios e cadastra parcelamentos.</li>
-    <li>Gestor: + encerra parcelamentos (com senha e motivo).</li><li>Administrador: + municípios, perfis, exclusão de competências e redefinição de senhas.</li></ul>
+   <div class="card pad">Perfil: <span class="badge">${PERFIS[S.me.perfil]}</span>${S.me.owner?' <span class="sub">(dono do artefato)</span>':""}${S.perfis[S.me.id]?"":' <span class="sub">(perfil padrão)</span>'}
+   <ul class="tight sub" style="margin-top:8px">${PERM_MATRIZ.map(([l,ps])=>`<li>${ps.includes(S.me.perfil)?"✓":"✗"} ${esc(l)}</li>`).join("")}</ul>
     ${S.db&&S.me.id?`<button class="btn sm" id="myPw">Definir / alterar minha senha de confirmação</button>`:""}</div>
-   <div class="sec-title"><h2>Perfis de usuários</h2></div>
-   <div class="card">${adm?`<div class="pad" style="display:flex;gap:8px;align-items:center;position:relative"><input type="text" id="uSearch" placeholder="Buscar pessoa por nome…" style="flex:1"><div id="uHits"></div></div>`:""}
-   <table class="g"><thead><tr><th>Usuário</th><th>Perfil</th><th></th></tr></thead><tbody>
-   ${ids.map(i=>`<tr><td>${esc(nameOf(i))}${i===S.me.id?' <span class="sub">(você)</span>':""}</td><td>${adm?`<select data-perf="${esc(i)}">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${S.perfis[i]===k?" selected":""}>${v}</option>`).join("")}</select>`:esc(PERFIS[S.perfis[i]]||"")}</td>
-     <td style="text-align:right">${adm?`<button class="btn sm" data-rpw="${esc(i)}">Redefinir senha</button> <button class="btn sm danger" data-rmperf="${esc(i)}">Remover</button>`:""}</td></tr>`).join("")||`<tr><td colspan="3" class="sub" style="padding:12px">Nenhum perfil atribuído. Sem perfil, quem pode editar o artefato é Operador; quem só visualiza é Consulta; o dono é sempre Administrador.</td></tr>`}
-   </tbody></table></div></div>`;
+   <div class="sec-title"><h2>Permissões por perfil</h2></div>${permMatriz()}</div>`;
   else if(sub==="impressao")h+=`<div style="max-width:1100px">
    <div class="sec-title"><h2>Colunas para impressão</h2><span class="sub">${adm?"vale para todos os usuários":"definidas pelo administrador"}</span></div>
    <div class="card pad" style="display:flex;flex-direction:column;gap:14px">${Object.entries(PRINT_CFG_KEYS).map(([k,lab])=>{const cols=printCols(k),sel=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k]:cols;
@@ -1004,11 +1043,15 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(t.dataset.pc){const k=t.dataset.pc,cols=printCols(k);const cur=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k].filter(c=>cols.includes(c)):cols.slice();
     let nx=t.checked?[...new Set([...cur,t.value])]:cur.filter(c=>c!==t.value);nx=cols.filter(c=>nx.includes(c));
     if(!nx.length){t.checked=true;toast("Mantenha ao menos uma coluna");return}savePrintCfg(k,nx)}
-  else if(t.dataset.perf){const u=t.dataset.perf,old=S.perfis[u];S.db.doc("perfis/"+u).set({uid:u,perfil:t.value,em:Date.now()}).then(()=>{audit("Configurações","Alteração de perfil","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:PERFIS[t.value]},u);toast("Perfil atualizado")},er=>toast("Erro: "+(er?.message||er)))}
+  else if(t.id==="uFiltroPerfil"){(S.ui.usr||(S.ui.usr={q:"",perfil:""})).perfil=t.value;render()}
+  else if(t.id==="uNovoPerfil"){S.ui.usrNovo=t.value}
+  else if(t.dataset.perf&&t.value===""){}
+  else if(t.dataset.perf){const u=t.dataset.perf,old=S.perfis[u];if(u===S.me.id){toast("Você não pode alterar o próprio perfil");render();return}S.db.doc("perfis/"+u).set({uid:u,perfil:t.value,em:Date.now()}).then(()=>{audit("Configurações","Alteração de perfil","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:PERFIS[t.value]},u);toast("Perfil atualizado")},er=>toast("Erro: "+(er?.message||er)))}
 });
 M.addEventListener("input",e=>{const t=e.target;
   if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
   else if(t.id==="uSearch")userSearch(t.value);
+  else if(t.id==="uFiltro"){(S.ui.usr||(S.ui.usr={q:"",perfil:""})).q=t.value;render()}
   else if(t.classList.contains("cell"))t.classList.add("dirty");
 });
 M.addEventListener("focusout",e=>{const t=e.target;if(t.classList?.contains("cell")&&t.classList.contains("dirty"))savePredio(t.dataset.cod,t.dataset.f,t.value)});
@@ -1053,7 +1096,8 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="ipDel"){e.preventDefault();const c=S.ui.ip.comp,oldIp=S.ip[c];modal({title:"Excluir competência "+c,body:`Remove todas as ${S.ip[c]?.rows?.length||0} linhas de IP da competência <b>${esc(c)}</b>.`,ok:"Excluir",danger:true,onOk:async()=>{await S.db.doc("ip/"+c).delete();audit("IP","Exclusão de competência","Competência "+c,oldIp?ipResumo(oldIp):null,null);S.ui.ip.comp="";toast("Competência excluída")}})}
   else if(t.dataset.rmperf){const u=t.dataset.rmperf;modal({title:"Remover perfil",body:`Remover o perfil atribuído a ${esc(nameOf(u))}? Ele volta ao perfil padrão.`,ok:"Remover",danger:true,onOk:async()=>{const old=S.perfis[u];await S.db.doc("perfis/"+u).delete();audit("Configurações","Remoção de perfil","Usuário",{perfil:PERFIS[old]||""},null,u)}})}
   else if(t.dataset.rpw){const u=t.dataset.rpw;modal({title:"Redefinir senha",body:`Apaga a senha de confirmação de ${esc(nameOf(u))}. No próximo encerramento a pessoa definirá uma nova.`,ok:"Redefinir",danger:true,onOk:async()=>{await S.db.doc("senhas/"+u).delete();audit("Configurações","Redefinição de senha","Usuário",null,null,u);toast("Senha redefinida")}})}
-  else if(t.dataset.hit){const u=t.dataset.hit;const old=S.perfis[u];await S.db.doc("perfis/"+u).set({uid:u,perfil:"operador",em:Date.now()});audit("Configurações","Inclusão de perfil","Usuário",old?{perfil:PERFIS[old]}:null,{perfil:"Operador"},u);S.names[u]=t.dataset.name||S.names[u];$("#uSearch").value="";$("#uHits").innerHTML="";toast("Usuário adicionado como Operador")}
+  else if(t.dataset.hit){const u=t.dataset.hit;if(u===S.me.id){toast("Você não pode alterar o próprio perfil");return}const old=S.perfis[u];const np=S.ui.usrNovo||"operador";await S.db.doc("perfis/"+u).set({uid:u,perfil:np,em:Date.now()});audit("Configurações","Inclusão de perfil","Usuário",old?{perfil:PERFIS[old]}:null,{perfil:PERFIS[np]},u);S.names[u]=t.dataset.name||S.names[u];$("#uSearch").value="";$("#uHits").innerHTML="";toast("Usuário adicionado como "+PERFIS[np])}
+  else if(t.dataset.blq){const u=t.dataset.blq;modal({title:"Bloquear usuário",body:`Bloquear ${esc(nameOf(u))}? A pessoa deixa de ver as abas do GFA até receber outro perfil.`,ok:"Bloquear",danger:true,onOk:async()=>{const old=S.perfis[u];await S.db.doc("perfis/"+u).set({uid:u,perfil:"bloqueado",em:Date.now()});audit("Configurações","Bloqueio de usuário","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:"Bloqueado"},u);toast("Usuário bloqueado")}})}
 });
 let usT=null;
 function userSearch(q){clearTimeout(usT);usT=setTimeout(async()=>{const box=$("#uHits");if(!box||!S.user)return;

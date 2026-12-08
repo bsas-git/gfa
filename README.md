@@ -15,7 +15,7 @@ https://claude.ai/artifact/4eRTHsWZz4uGYKUwodC4dB
 | **Parcelamentos** | Cadastro (modal) com entrada, parcelas, início/fim; encerramento restrito por perfil, com senha e motivo. |
 | **Correções** | Competência, município, UC/CC, valor atual, valor corrigido (opcional), comentários com data/hora. |
 | **Créditos/Débitos** | Lançamentos por competência e município com tipo, valor e motivo. |
-| **Configurações** | Acesso e perfis · colunas de impressão (IP e PP) · lista de municípios. |
+| **Configurações** | Meu acesso · Usuários e perfis (admin) · colunas de impressão (IP e PP) · lista de municípios. |
 | **Auditagem** | Só Administrador: sessões (acesso, saída, erros de senha) e alterações de dados (valor antigo × novo). |
 
 ## Regras de cálculo
@@ -27,12 +27,17 @@ https://claude.ai/artifact/4eRTHsWZz4uGYKUwodC4dB
 
 ## Perfis
 
+Gestão em Configurações → Usuários e perfis (somente Administrador): lista de usuários conhecidos, perfil, origem, senha de confirmação, último acesso, bloqueio e matriz de permissões. Ninguém altera o próprio perfil.
+
+Na aba PP, competências não abertas exibem o datagrid vazio.
+
 | Perfil | Permissões |
 |---|---|
 | Consulta | visualiza, exporta, imprime |
 | Operador | + importa IP, edita PP, cadastra parcelamentos, correções e créditos/débitos |
 | Gestor | + encerra parcelamentos |
 | Administrador | + municípios, perfis, colunas de impressão, exclusão de competências, redefinição de senhas, Auditagem |
+| Bloqueado | sem acesso a nenhuma aba (o dono não pode ser bloqueado) |
 
 O dono do artefato é sempre Administrador.
 
