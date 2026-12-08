@@ -107,7 +107,11 @@ tr.focus td{background:var(--warn-soft)!important;transition:background 1s}
 .dlg .bd{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
 .dlg .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
 .dlg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:550}
-.dlg .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.dlg label>.lt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg label>.lt .sub{font-weight:400;font-size:12px;margin-left:4px}
+.req{color:var(--bad);font-weight:700;margin-left:3px}
+.reqnote{font-size:12px;color:var(--muted)}
 .err{color:var(--bad);font-size:13px;min-height:1em}
 .note{background:var(--accent-soft);color:var(--ink);padding:9px 12px;border-radius:8px;font-size:13px}
 .note.warn{background:var(--warn-soft)}
@@ -504,7 +508,7 @@ function novaCompPP(){
     const r=resumoNovaComp(Number(c));
     return`<div class="note">Serão criados registros em branco para <b>${r.ativos.length}</b> municípios ativos na competência <b>${esc(c)}</b>.<br>
       Parcelamentos de PRÉDIOS ativos nessa competência: <b>${r.nParc}</b> (${fm(r.vParc)}/mês), já considerados no total de cada município.</div>`};
-  modal({title:"Nova competência em PP",body:`<label>Competência (AAAACC)<input type="text" id="ncComp" value="${esc(sug)}" style="width:140px"></label>
+  modal({title:"Nova competência em PP",body:`<label>Competência (AAAACC)<input type="text" id="ncComp" data-req value="${esc(sug)}" style="width:140px"></label>
     <div class="sub">Sugestão: mês seguinte à última competência aberta${Object.keys(S.ppComps).length?"":" (ou a última de IP)"}.</div>
     <div id="ncInfo">${info(String(sug))}</div><div class="err" id="ncErr"></div>`,ok:"Criar competência",onOk:async()=>{
     const c=$("#ncComp").value.replace(/\D/g,""),e=t=>{$("#ncErr").textContent=t;return false};
@@ -606,17 +610,16 @@ function parcForm(p){
   const isNew=!p;p=p||{tipo:"PRÉDIOS",part:"",status:"ATIVO"};
   const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===p.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
   modal({wide:true,title:isNew?"Novo parcelamento":"Editar parcelamento",body:`
-   <div class="row"><label>Município<select id="pMun"><option value="">Selecione…</option>${munOpts}</select></label>
-   <label>Tipo<select id="pTipo">${["PRÉDIOS","ILUMINAÇÃO"].map(t=>`<option${t===p.tipo?" selected":""}>${t}</option>`).join("")}</select></label></div>
-   <div class="row"><label>Termo<input type="text" id="pTermo" value="${esc(p.termo||"")}"></label>
-   <label>Entrada (R$) <span class="sub">opcional</span><input type="text" id="pEnt" value="${p.entrada?esc(N2.format(p.entrada)):""}" placeholder="0,00"></label></div>
-   <div class="row"><span></span>
-   <label>Valor da parcela (R$)<input type="text" id="pValor" value="${p.valor?esc(N2.format(p.valor)):""}" placeholder="0,00"></label></div>
-   <div class="row"><label>Nº de parcelas<input type="number" min="1" id="pParc" value="${esc(p.parcelas||"")}"></label>
+   <div class="row"><label>Município<select id="pMun" data-req><option value="">Selecione…</option>${munOpts}</select></label>
+   <label>Tipo<select id="pTipo" data-req>${["PRÉDIOS","ILUMINAÇÃO"].map(t=>`<option${t===p.tipo?" selected":""}>${t}</option>`).join("")}</select></label></div>
+   <div class="row"><label>Termo <span class="sub">(opcional)</span><input type="text" id="pTermo" value="${esc(p.termo||"")}"></label>
    <label>Participação<select id="pPart">${["","SIM","NÃO"].map(t=>`<option${t===p.part?" selected":""}>${t}</option>`).join("")}</select></label></div>
-   <div class="row"><label>Início (MM/AAAA)<input type="text" id="pIni" value="${esc(p.ini||"")}" placeholder="01/2026"></label>
-   <label>Fim (MM/AAAA) <span class="sub">calculado se vazio</span><input type="text" id="pFim" value="${esc(p.fim||"")}" placeholder="automático"></label></div>
-   <label>Observações<textarea id="pObs" rows="2">${esc(p.obs||"")}</textarea></label>
+   <div class="row"><label>Valor da parcela (R$)<input type="text" id="pValor" data-req value="${p.valor?esc(N2.format(p.valor)):""}" placeholder="0,00"></label>
+   <label>Entrada (R$) <span class="sub">(opcional)</span><input type="text" id="pEnt" value="${p.entrada?esc(N2.format(p.entrada)):""}" placeholder="0,00"></label></div>
+   <div class="row"><label>Nº de parcelas<input type="number" min="1" id="pParc" data-req value="${esc(p.parcelas||"")}"></label><span></span></div>
+   <div class="row"><label>Início (MM/AAAA)<input type="text" id="pIni" data-req value="${esc(p.ini||"")}" placeholder="01/2026"></label>
+   <label>Fim (MM/AAAA) <span class="sub">(calculado se vazio)</span><input type="text" id="pFim" value="${esc(p.fim||"")}" placeholder="automático"></label></div>
+   <label>Observações <span class="sub">(opcional)</span><textarea id="pObs" rows="2">${esc(p.obs||"")}</textarea></label>
    <div class="err" id="pErr"></div>`,ok:"Salvar",onOk:async()=>{
     const cod=$("#pMun").value,m=munOf(cod),ini=$("#pIni").value.trim(),parcelas=parseInt($("#pParc").value,10),valor=parseBR($("#pValor").value);
     let fim=$("#pFim").value.trim();const e=t=>{$("#pErr").textContent=t;return false};
@@ -647,10 +650,10 @@ async function encerrar(id){
   const sen=await getSenha();
   modal({title:"Encerrar parcelamento",body:`
    <div class="note"><b>${esc(p.municipio)}</b> · ${esc(p.tipo)} · termo ${esc(p.termo||"—")} · ${esc(p.parcelas)} × ${fm(p.valor)} (${esc(p.ini)} a ${esc(p.fim)})</div>
-   <label>Motivo do encerramento<textarea id="eMot" rows="3" placeholder="Ex.: quitação antecipada, renegociação no termo X…"></textarea></label>
-   ${sen?`<label>Sua senha de confirmação<input type="password" id="ePw" autocomplete="current-password"></label>`:
+   <label>Motivo do encerramento<textarea id="eMot" data-req rows="3" placeholder="Ex.: quitação antecipada, renegociação no termo X…"></textarea></label>
+   ${sen?`<label>Sua senha de confirmação<input type="password" id="ePw" data-req autocomplete="current-password"></label>`:
      `<div class="note warn">Você ainda não tem senha de confirmação. Defina uma agora — ela será pedida em todo encerramento.</div>
-      <div class="row"><label>Nova senha (mín. 6)<input type="password" id="ePw" autocomplete="new-password"></label><label>Confirmar senha<input type="password" id="ePw2" autocomplete="new-password"></label></div>`}
+      <div class="row"><label>Nova senha (mín. 6)<input type="password" id="ePw" data-req autocomplete="new-password"></label><label>Confirmar senha<input type="password" id="ePw2" data-req autocomplete="new-password"></label></div>`}
    <div class="err" id="eErr"></div>`,ok:"Encerrar parcelamento",danger:true,onOk:async()=>{
     const mot=$("#eMot").value.trim(),pw=$("#ePw").value,e=t=>{$("#eErr").textContent=t;return false};
     if(mot.length<5)return e("Descreva o motivo (mín. 5 caracteres).");
@@ -698,12 +701,12 @@ function corrForm(c){
   const compOpts=[...new Set([...abertas,...(isNew?[]:[String(c.comp)])])].sort().reverse().map(k=>`<option value="${esc(k)}"${String(c.comp)===k?" selected":""}>${esc(k)}${S.ppComps[k]?"":" (não aberta em PP)"}</option>`).join("");
   const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===c.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
   modal({wide:true,title:isNew?"Nova correção":"Editar correção",body:`
-   <div class="row"><label>Competência <span class="sub">abertas em PP</span><select id="kComp">${compOpts}</select></label>
-   <label>Município<select id="kMun"><option value="">Selecione…</option>${munOpts}</select></label></div>
-   <div class="row"><label>UC/CC<input type="text" id="kUc" value="${esc(c.uc||"")}" placeholder="Unidade consumidora ou conta contrato"></label><span></span></div>
-   <div class="row"><label>Valor atual (R$)<input type="text" id="kAt" value="${c.valorAtual!=null?esc(N2.format(c.valorAtual)):""}" placeholder="0,00"></label>
-   <label>Valor corrigido (R$) <span class="sub">opcional</span><input type="text" id="kCo" value="${c.valorCorrigido!=null?esc(N2.format(c.valorCorrigido)):""}" placeholder="0,00"></label></div>
-   ${isNew?`<label>Comentário inicial (opcional)<textarea id="kCom" rows="2"></textarea></label>`:`<div class="sub">Registrado em ${dt(c.criadoEm)} por ${esc(nameOf(c.criadoPor))}</div>`}
+   <div class="row"><label>Competência <span class="sub">(abertas em PP)</span><select id="kComp" data-req>${compOpts}</select></label>
+   <label>Município<select id="kMun" data-req><option value="">Selecione…</option>${munOpts}</select></label></div>
+   <div class="row"><label>UC/CC<input type="text" id="kUc" data-req value="${esc(c.uc||"")}" placeholder="Unidade consumidora ou conta contrato"></label><span></span></div>
+   <div class="row"><label>Valor atual (R$)<input type="text" id="kAt" data-req value="${c.valorAtual!=null?esc(N2.format(c.valorAtual)):""}" placeholder="0,00"></label>
+   <label>Valor corrigido (R$) <span class="sub">(opcional)</span><input type="text" id="kCo" value="${c.valorCorrigido!=null?esc(N2.format(c.valorCorrigido)):""}" placeholder="0,00"></label></div>
+   ${isNew?`<label>Comentário inicial <span class="sub">(opcional)</span><textarea id="kCom" rows="2"></textarea></label>`:`<div class="sub">Registrado em ${dt(c.criadoEm)} por ${esc(nameOf(c.criadoPor))}</div>`}
    <div class="err" id="kErr"></div>`,ok:"Salvar",onOk:async()=>{
     const e=t=>{$("#kErr").textContent=t;return false};
     const comp=$("#kComp").value.replace(/\D/g,""),m=munOf($("#kMun").value),uc=$("#kUc").value.trim();
@@ -774,11 +777,11 @@ function lancForm(l){
   const isNew=!l;l=l||{comp:S.ui.cd.comp||String(S.ui.pr.comp||nowComp()),tipo:S.ui.cd.tipo||"DÉBITO"};
   const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===l.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
   modal({wide:true,title:isNew?"Novo crédito/débito":"Editar crédito/débito",body:`
-   <div class="row"><label>Competência (AAAACC)<input type="text" id="lComp" value="${esc(l.comp||"")}" placeholder="202610"></label>
-   <label>Município<select id="lMun"><option value="">Selecione…</option>${munOpts}</select></label></div>
-   <div class="row"><label>Tipo<select id="lTipo">${TIPOS_L.map(t=>`<option${t===l.tipo?" selected":""}>${t}</option>`).join("")}</select></label>
-   <label>Valor (R$)<input type="text" id="lVal" value="${l.valor!=null?esc(N2.format(l.valor)):""}" placeholder="0,00"></label></div>
-   <label>Motivo<textarea id="lMot" rows="3">${esc(l.motivo||"")}</textarea></label>
+   <div class="row"><label>Competência (AAAACC)<input type="text" id="lComp" data-req value="${esc(l.comp||"")}" placeholder="202610"></label>
+   <label>Município<select id="lMun" data-req><option value="">Selecione…</option>${munOpts}</select></label></div>
+   <div class="row"><label>Tipo<select id="lTipo" data-req>${TIPOS_L.map(t=>`<option${t===l.tipo?" selected":""}>${t}</option>`).join("")}</select></label>
+   <label>Valor (R$)<input type="text" id="lVal" data-req value="${l.valor!=null?esc(N2.format(l.valor)):""}" placeholder="0,00"></label></div>
+   <label>Motivo<textarea id="lMot" data-req rows="3">${esc(l.motivo||"")}</textarea></label>
    ${isNew?`<div class="sub">A data, a hora e o usuário são registrados automaticamente.</div>`:`<div class="sub">Registrado em ${dt(l.criadoEm)} por ${esc(nameOf(l.criadoPor))}</div>`}
    <div class="err" id="lErr"></div>`,ok:"Salvar",onOk:async()=>{
     const e=t=>{$("#lErr").textContent=t;return false};
@@ -1019,8 +1022,8 @@ async function importMun(file){
 async function setMyPw(){
   const sen=await getSenha();
   modal({title:"Senha de confirmação",body:`<div class="sub">Usada para confirmar encerramentos. É guardada apenas como hash.</div>
-   ${sen?`<label>Senha atual<input type="password" id="mOld"></label>`:""}
-   <div class="row"><label>Nova senha (mín. 6)<input type="password" id="mNew"></label><label>Confirmar<input type="password" id="mNew2"></label></div><div class="err" id="mErr"></div>`,ok:"Salvar",onOk:async()=>{
+   ${sen?`<label>Senha atual<input type="password" id="mOld" data-req></label>`:""}
+   <div class="row"><label>Nova senha (mín. 6)<input type="password" id="mNew" data-req></label><label>Confirmar<input type="password" id="mNew2" data-req></label></div><div class="err" id="mErr"></div>`,ok:"Salvar",onOk:async()=>{
     const e=t=>{$("#mErr").textContent=t;return false};
     if(sen&&await pbkdf2($("#mOld").value,sen.salt)!==sen.hash){auditSess("Erro de senha","Alteração da senha de confirmação");return e("Senha atual incorreta.");}
     const n=$("#mNew").value;if(n.length<6)return e("Mínimo de 6 caracteres.");if(n!==$("#mNew2").value)return e("As senhas não conferem.");
@@ -1039,8 +1042,21 @@ function modal({title,body,ok="OK",cancel="Cancelar",onOk,danger,wide,onClose}){
   root.querySelector(".ov").addEventListener("click",e=>{if(e.target.classList.contains("ov")){const d=root.querySelector(".dlg");d.animate?.([{transform:"scale(1)"},{transform:"scale(1.015)"},{transform:"scale(1)"}],{duration:180})}});
   const okb=$("#mOk");okb.addEventListener("click",async()=>{if(!onOk)return close();okb.disabled=true;okb.textContent="Aguarde…";
     try{const r=await onOk();if(r===false){okb.disabled=false;okb.textContent=ok;return}close()}catch(e){okb.disabled=false;okb.textContent=ok;const er=root.querySelector(".err");const msg="Erro: "+(e?.message||e);if(er)er.textContent=msg;else toast(msg)}});
+  formLabels(root.querySelector(".bd"));
   setTimeout(()=>root.querySelector(".bd input,.bd select,.bd textarea")?.focus(),30);
 }
+/* rótulos de formulário: texto e dica na mesma linha, * nos obrigatórios e aviso */
+function formLabels(bd){if(!bd)return;let anyReq=false;
+  bd.querySelectorAll("label").forEach(l=>{if(l.querySelector('input[type=radio],input[type=checkbox]'))return;
+    const ctl=l.querySelector("input,select,textarea");if(!ctl)return;
+    const lt=document.createElement("span");lt.className="lt";
+    while(l.firstChild&&l.firstChild!==ctl&&!(l.firstChild.contains&&l.firstChild.contains(ctl)))lt.appendChild(l.firstChild);
+    if(ctl.hasAttribute("data-req")){anyReq=true;const r=document.createElement("span");r.className="req";r.textContent="*";r.title="Obrigatório";
+      const sub=lt.querySelector(".sub");sub?lt.insertBefore(r,sub):lt.appendChild(r);}
+    lt.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=n.textContent.replace(/\s+$/,"")});
+    l.insertBefore(lt,l.firstChild)});
+  if(anyReq){const n=document.createElement("div");n.className="reqnote";n.innerHTML='<span class="req" style="margin:0">*</span> Campos obrigatórios';
+    const er=bd.querySelector(".err");er?bd.insertBefore(n,er):bd.appendChild(n)}}
 const modalMsg=(t,b)=>modal({title:t,body:b,ok:"Fechar",cancel:null});
 
 /* ============ eventos (delegação) ============ */
