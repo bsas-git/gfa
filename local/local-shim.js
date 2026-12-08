@@ -153,7 +153,18 @@
   }
   window.GFA_LOCAL = { exportJSON, importJSON, clearAll, addUser,
     info: () => ({ docs: Object.keys(data).length, kb: Math.round((localStorage.getItem(KEY_DB) || "").length * 2 / 1024), usuarios: users.length }) };
+  /* versão local: sempre tema claro (remove as regras de modo escuro) */
+  function forceLight(){
+    try{
+      for (const sh of document.styleSheets){ let rules; try{ rules = sh.cssRules; }catch(e){ continue; }
+        for (let i = rules.length - 1; i >= 0; i--){ const r = rules[i];
+          if (r.media && /prefers-color-scheme\s*:\s*dark/i.test(r.media.mediaText)) sh.deleteRule(i); } }
+      document.documentElement.style.colorScheme = "light";
+    }catch(e){}
+  }
+  forceLight();
   document.addEventListener("DOMContentLoaded", () => {
+    forceLight();
     const st = document.createElement("style");
     st.textContent = `#gfaLocalBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#1d4ed8;color:#fff;font-size:12.5px;padding:5px 12px}
       #gfaLocalBar span{opacity:.85}#gfaLocalBar select,#gfaLocalBar button{font:inherit;font-size:12px;border-radius:5px;border:1px solid #93c5fd;background:#fff;color:#1e3a8a;padding:2px 8px;cursor:pointer}
