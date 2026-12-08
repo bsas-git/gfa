@@ -968,9 +968,18 @@ function viewConfig(){
   const adm=can("admin")&&!!S.db;
   const ids=Object.keys(S.perfis);resolveNames(ids);
   const sub=S.ui.cfg||"acesso";
-  const tabs=[["acesso","Meu acesso"],...(adm?[["usuarios","Usuários e perfis"]]:[]),["impressao","Impressão"],["municipios","Municípios"]];
+  const tabs=[["acesso","Meu acesso"],...(adm?[["usuarios","Usuários e perfis"]]:[]),["impressao","Impressão"],["municipios","Municípios"],...(window.GFA_LOCAL?[["local","Dados locais"]]:[])];
   let h=`<nav class="subtabs">${tabs.map(([k,l])=>`<button class="${k===sub?"on":""}" data-cfg="${k}">${l}</button>`).join("")}</nav>`;
-  if(sub==="usuarios"&&adm)h+=viewUsuarios();
+  if(sub==="local"&&window.GFA_LOCAL){const inf=GFA_LOCAL.info();h+=`<div style="max-width:820px">
+   <div class="sec-title"><h2>Dados locais</h2><span class="sub">${inf.docs} documento(s) · ${inf.kb} KB · somente neste navegador</span></div>
+   <div class="card pad" style="display:flex;flex-direction:column;gap:12px">
+    <div><b>Importar dados (JSON)</b><div class="sub">Carrega um arquivo exportado do GFA local (ex.: GFA_dados_iniciais.json). Você escolhe substituir a base atual ou mesclar.</div>
+     <button class="btn pri" id="locImp" style="margin-top:6px">Importar JSON…</button></div>
+    <div><b>Exportar dados (JSON)</b><div class="sub">Cópia de segurança de tudo o que está neste navegador.</div><button class="btn" id="locExp" style="margin-top:6px">Exportar JSON</button></div>
+    <div><b>Limpar</b><div class="sub">Apaga todos os dados locais deste navegador.</div><button class="btn danger" id="locClr" style="margin-top:6px">Limpar dados locais</button></div>
+   </div></div>`}
+  else if(sub==="usuarios"&&adm)h+=viewUsuarios();
+
   else if(sub==="acesso"||sub==="usuarios")h+=`<div style="max-width:820px">
    <div class="sec-title"><h2>Meu acesso</h2></div>
    <div class="card pad">Perfil: <span class="badge">${PERFIS[S.me.perfil]}</span>${S.me.owner?' <span class="sub">(dono do artefato)</span>':""}${S.perfis[S.me.id]?"":' <span class="sub">(perfil padrão)</span>'}
@@ -1074,6 +1083,9 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(t.dataset.ausub){S.ui.au.sub=t.dataset.ausub;S.ui.au.aba="";S.ui.au.acao="";render()}
   else if(id==="auClr"){Object.assign(S.ui.au,{de:"",ate:"",user:"",aba:"",acao:"",q:""});render()}
   else if(id==="auXls"){const d=audExport();save(`AUDITAGEM_${S.ui.au.sub==="sessao"?"SESSOES":"DADOS"}.xlsx`,xlsxBlob([["AUDITAGEM",d.cols,d.rows]]))}
+  else if(id==="locImp")GFA_LOCAL.importJSON();
+  else if(id==="locExp")GFA_LOCAL.exportJSON();
+  else if(id==="locClr")GFA_LOCAL.clearAll();
   else if(t.dataset.cfg){S.ui.cfg=t.dataset.cfg;try{localStorage.setItem("gfa_cfg",t.dataset.cfg)}catch(er){}render()}
   else if(t.dataset.pcall)savePrintCfg(t.dataset.pcall,printCols(t.dataset.pcall));
   else if(t.dataset.pcnone){const k=t.dataset.pcnone;savePrintCfg(k,[printCols(k)[k==="ip"?3:2]]);toast("Deixei só a coluna de município; marque as que quiser")}

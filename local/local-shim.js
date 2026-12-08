@@ -151,6 +151,8 @@
     bar.querySelector("#gfaLocalUser").onchange = e => { ls.set(KEY_ME, e.target.value); location.reload(); };
     bar.querySelectorAll("button").forEach(b => b.onclick = () => ({ add: addUser, exp: exportJSON, imp: importJSON, clr: clearAll })[b.dataset.a]());
   }
+  window.GFA_LOCAL = { exportJSON, importJSON, clearAll, addUser,
+    info: () => ({ docs: Object.keys(data).length, kb: Math.round((localStorage.getItem(KEY_DB) || "").length * 2 / 1024), usuarios: users.length }) };
   document.addEventListener("DOMContentLoaded", () => {
     const st = document.createElement("style");
     st.textContent = `#gfaLocalBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#1d4ed8;color:#fff;font-size:12.5px;padding:5px 12px}
