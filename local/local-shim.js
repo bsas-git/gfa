@@ -5,6 +5,7 @@
 (function(){
   "use strict";
   if (window.claude && window.claude.use) return; // dentro do Claude: usa o runtime real
+  try{ const m = document.querySelector('meta[name="gfa-ambiente"]'); if (m) m.setAttribute("content", "local"); }catch(e){}
 
   const KEY_DB = "gfa_local_db_v1", KEY_USERS = "gfa_local_users_v1", KEY_ME = "gfa_local_me_v1";
   const ls = {

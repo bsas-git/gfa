@@ -115,6 +115,8 @@ ul.tight{margin:4px 0;padding-left:18px}
 </style>
 <div id="modalRoot"></div>
 
+<script>/* versão local: fora do Claude (GitHub Pages ou arquivo aberto direto) carrega o adaptador de localStorage */
+if(!(window.claude&&window.claude.use)&&(/\.github\.io$/.test(location.hostname)||location.protocol==="file:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))document.write('<script src="local/local-shim.js"><\/script>');</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 "use strict";

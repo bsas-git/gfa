@@ -1,1 +1,4 @@
 dist/
+# dados reais nunca no repositório (o Pages publica a branch)
+local/dados*.json
+*.dados.json
