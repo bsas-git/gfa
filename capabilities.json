@@ -1,0 +1,14 @@
+{
+  "db": {
+    "rules": [
+      { "path": "perfis", "read": "view", "write": "admin" },
+      { "path": "config", "read": "view", "write": "admin" },
+      { "path": "senhas", "read": "admin", "write": "admin" },
+      { "path": "senhas/{self}", "read": "interact", "write": "interact" },
+      { "path": "auditoria", "read": "admin", "write": "self" },
+      { "path": "auditoria/{self}", "read": "interact", "write": "interact" }
+    ]
+  },
+  "user": { "scopes": ["profile"] },
+  "downloads": true
+}

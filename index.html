@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP e Prédios Públicos</title>
+<meta name="claude:search" content="Aplicação web para importar planilhas de iluminação pública (XLSX ou CSV), filtrar os dados num grid e gerar relatórios. Inclui cadastro de parcelamentos com encerramento por perfil e confirmação por senha, registro de correções com comentários, e relatório consolidado de PP (prédios públicos) por competência e município. Interface em abas, tabelas densas, exportação CSV/XLSX.">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#1b2430;--muted:#5d6b7c;--line:#e2e6ec;--accent:#0f6e8c;--accent-soft:#e3f1f5;--ok:#1d7a46;--ok-soft:#e4f4ea;--bad:#b3261e;--bad-soft:#fbe9e7;--warn:#8a5a00;--warn-soft:#fff3d6;--row:#fafbfc}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1a2028;--ink:#e6ebf1;--muted:#93a1b2;--line:#2b333e;--accent:#4db3d1;--accent-soft:#16323c;--ok:#5cc98a;--ok-soft:#173a26;--bad:#f08178;--bad-soft:#3d1c1a;--warn:#f0c060;--warn-soft:#3a2e12;--row:#1e252e}}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header h1 small{color:var(--muted);font-weight:400;margin-left:6px}
+nav.tabs{display:flex;gap:2px}
+nav.tabs a{padding:7px 14px;border-radius:7px;color:var(--muted);text-decoration:none;font-weight:550}
+nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
+.who{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}.badge.bad{background:var(--bad-soft);color:var(--bad)}.badge.warn{background:var(--warn-soft);color:var(--warn)}.badge.mut{background:var(--line);color:var(--muted)}
+#banner{display:none;margin:12px 20px 0;padding:10px 14px;border-radius:8px;background:var(--warn-soft);color:var(--warn)}
+</style>
+<header>
+  <h1>GFA</h1>
+  <nav class="tabs" id="tabs">
+    <a href="#ip" data-t="ip">IP</a>
+    <a href="#predios" data-t="predios">PP</a>
+    <a href="#parcelamentos" data-t="parcelamentos">Parcelamentos</a>
+    <a href="#correcoes" data-t="correcoes">Correções</a>
+    <a href="#creditos-debitos" data-t="creditos-debitos">Créditos/Débitos</a>
+    <a href="#config" data-t="config">Configurações</a>
+    <a href="#auditagem" data-t="auditagem" id="tabAud" style="display:none">Auditagem</a>
+  </nav>
+  <div class="who"><span id="whoName">Carregando…</span><span class="badge" id="whoPerfil">—</span></div>
+</header>
+<div id="banner"></div>
+
+<style>
+main{padding:16px 20px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+.bar label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:3px;font-weight:550;text-transform:uppercase;letter-spacing:.3px}
+.bar .sp{flex:1}
+input[type=text],input[type=password],input[type=number],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:550;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi span{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:550}
+.kpi b{font-size:19px;font-variant-numeric:tabular-nums;font-weight:650}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.gridwrap{overflow:auto;max-height:calc(100vh - 300px);min-height:200px}
+table.g{border-collapse:separate;border-spacing:0;width:100%;font-size:12.8px}
+table.g th{position:sticky;top:0;background:var(--panel);z-index:2;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+table.g th.num{text-align:right}
+table.g th .ar{color:var(--accent)}
+table.g td{padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.g tbody tr:nth-child(even) td{background:var(--row)}
+table.g tbody tr:hover td{background:var(--accent-soft)}
+table.g tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:650;border-top:2px solid var(--line);padding:8px 9px}
+table.g .stick{position:sticky;left:0;z-index:1;background:inherit}
+table.g th.stick{z-index:3}
+table.g tbody td.stick{background:var(--panel)}
+table.g tbody tr:nth-child(even) td.stick{background:var(--row)}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px 10px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line)}
+.sub{color:var(--muted);font-size:12px}
+.sec-title{display:flex;align-items:center;gap:10px;margin:18px 0 8px}
+.sec-title h2{font-size:15px;margin:0}
+td input.cell{width:120px;text-align:right;padding:3px 6px;font-variant-numeric:tabular-nums}
+td input.cell.dirty{border-color:var(--warn)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+.pad{padding:12px 14px}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.subtabs button{border:0;background:none;padding:8px 14px;cursor:pointer;color:var(--muted);font-weight:550;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.cbtn{border:0;background:var(--warn-soft);color:var(--warn);border-radius:99px;padding:1px 9px;font-weight:650;cursor:pointer;font-size:12px}
+.zero{color:var(--muted)}
+tr.focus td{background:var(--warn-soft)!important;transition:background 1s}
+.coms{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+.com{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.com .sub{display:block;margin-bottom:2px}
+.lnk{color:var(--accent);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;font:inherit}
+</style>
+<main id="main"><div class="empty">Carregando…</div></main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.dlg.wide{max-width:860px}
+.dlg{background:var(--panel);border-radius:12px;max-width:640px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg h3{margin:0;padding:14px 18px;border-bottom:1px solid var(--line);font-size:15px}
+.dlg .bd{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.dlg .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.dlg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:550}
+.dlg .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--bad);font-size:13px;min-height:1em}
+.note{background:var(--accent-soft);color:var(--ink);padding:9px 12px;border-radius:8px;font-size:13px}
+.note.warn{background:var(--warn-soft)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 16px;border-radius:8px;z-index:200;font-size:13.5px}
+ul.tight{margin:4px 0;padding-left:18px}
+</style>
+<div id="modalRoot"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ============ utilidades ============ */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/['´`’]/g,"").toUpperCase().replace(/\s+/g," ").trim();
+const codKey=v=>{const s=String(v??"").replace(/\D/g,"").replace(/^0+/,"");return s};
+const BRL=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+const N0=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0});
+const N2=new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const N4=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:5});
+const fm=n=>BRL.format(n||0);
+function parseBR(v){
+  if(v==null)return 0; if(typeof v==="number")return isFinite(v)?v:0;
+  let s=String(v).trim(); if(!s)return 0;
+  if(/^-?\s*(R\$)?\s*-+\s*$/.test(s))return 0;
+  const neg=/^\s*-|\(.*\)|-\s*R\$/.test(s);
+  s=s.replace(/[^\d.,]/g,""); if(!s)return 0;
+  if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
+  const n=parseFloat(s); return isFinite(n)?(neg?-Math.abs(n):n):0;
+}
+const compOk=c=>/^\d{4}(0[1-9]|1[0-2])$/.test(String(c));
+const compFmt=c=>c?String(c):"—";
+const mmaaToComp=s=>{const m=String(s||"").match(/^(\d{1,2})\/(\d{4})$/);return m?Number(m[2]+String(m[1]).padStart(2,"0")):null};
+const compToMmaa=c=>{c=String(c);return c.slice(4,6)+"/"+c.slice(0,4)};
+const addMonths=(comp,k)=>{let y=Math.floor(comp/100),m=comp%100-1+k;y+=Math.floor(m/12);m=((m%12)+12)%12;return y*100+m+1};
+const monthsDiff=(a,b)=>(Math.floor(b/100)-Math.floor(a/100))*12+(b%100-a%100);
+const nowComp=()=>{const d=new Date();return d.getFullYear()*100+d.getMonth()+1};
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+
+/* ============ estado ============ */
+const PERFIS={consulta:"Consulta",operador:"Operador",gestor:"Gestor",administrador:"Administrador"};
+const PODE={
+  importar:["operador","gestor","administrador"],editar:["operador","gestor","administrador"],
+  encerrar:["gestor","administrador"],admin:["administrador"]};
+const S={db:null,user:null,dl:null,
+  me:{id:null,owner:false,perfil:"consulta",canWrite:null},
+  mun:[],munBy:new Map(),munByName:new Map(),
+  ip:{},parc:[],perfis:{},predios:{},predUnsub:null,predComp:null,names:{},
+  corr:[],coment:[],openCom:null,
+  lanc:[],ppComps:{},ppLoaded:false,printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
+  loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
+  ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
+      pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
+      pa:{tipo:"",st:"ATIVO",q:""},co:{comp:"",q:"",focus:null},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
+const corrDe=(comp,cod)=>S.corr.filter(c=>String(c.comp)===String(comp)&&c.cod===cod);
+const comDe=id=>S.coment.filter(c=>c.corrId===id).sort((a,b)=>a.em-b.em);
+const fmo=v=>v==null||v===""?"—":fm(v);
+const difC=c=>c.valorCorrigido==null?null:(c.valorCorrigido||0)-(c.valorAtual||0);
+const dt=t=>t?new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"—";
+const corrCell=(comp,cod)=>{const n=corrDe(comp,cod).length;return n?`<button class="cbtn" data-corrlist="${esc(comp)}|${esc(cod)}" title="Ver correções">${n}</button>`:`<span class="zero">0</span>`};
+const lancDe=(comp,cod,tipo)=>S.lanc.filter(l=>String(l.comp)===String(comp)&&l.cod===cod&&(!tipo||l.tipo===tipo));
+const lancSoma=(comp,cod,tipo)=>lancDe(comp,cod,tipo).reduce((s,l)=>s+(l.valor||0),0);
+const lancCell=(comp,cod,tipo)=>{const n=lancDe(comp,cod,tipo).length;return n?`${fm(lancSoma(comp,cod,tipo))} <button class="cbtn" data-lanclist="${esc(comp)}|${esc(cod)}|${esc(tipo)}" title="Ver lançamentos">${n}</button>`:'<span class="zero">—</span>'};
+const corrSoma=(comp,cod)=>corrDe(comp,cod).reduce((s,c)=>s+(c.valorCorrigido||0),0);
+const corrDif=(comp,cod)=>corrDe(comp,cod).reduce((s,c)=>s+(difC(c)||0),0);
+try{S.ui.cfg=localStorage.getItem("gfa_cfg")||"acesso"}catch(e){S.ui.cfg="acesso"}
+const can=a=>PODE[a].includes(S.me.perfil);
+
+/* ============ municípios ============ */
+function setMunicipios(items){
+  S.mun=(items||[]).slice().sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
+  S.munBy=new Map(S.mun.map(m=>[m.cod,m]));S.munByName=new Map(S.mun.map(m=>[norm(m.municipio),m]));
+}
+const munOf=cod=>S.munBy.get(codKey(cod));
+
+/* ============ IP: definição de colunas ============ */
+const IPCOLS=[
+ ["COMPETENCIA","comp","t"],["PARCEIRO NEGOCIO","parceiro","t"],["NOME","nome","t"],["CONTA CONTRATO","conta","t"],
+ ["ENCONTRO DE CONTAS","encontro","t"],["RESPONSAVEL","responsavel","t"],["QTD CLIENTES FATURADOS","qtdFat","i"],
+ ["VLR FATURADO","vlrFat","m"],["QTD CLIENTES ARR","qtdArr","i"],["VLR ARR","vlrArr","m"],["TAXA CIP","taxaCip","p"],
+ ["ARR TAXA CIP","arrTaxaCip","m"],["CONSUMO FATURADO IP","consumoIp","d"],["VALOR FATURADO IP","valorFatIp","m"],
+ ["PDA","pda","m"],["VALOR TOTAL IP","valorTotalIp","m"],["SALDO","saldo","m"],["ANALISE","analise","t"]];
+const GRID_IP=[
+ {k:"comp",h:"Competência"},{k:"parceiro",h:"Parceiro"},{k:"municipio",h:"Município",stick:1},{k:"reg",h:"Reg."},
+ {k:"conta",h:"Conta contrato"},{k:"encontro",h:"Encontro de contas"},{k:"responsavel",h:"Responsável"},
+ {k:"qtdFat",h:"Qtd cli. fat.",f:"i"},{k:"vlrFat",h:"Vlr faturado",f:"m"},{k:"qtdArr",h:"Qtd cli. arr.",f:"i"},
+ {k:"vlrArr",h:"Vlr arr.",f:"m"},{k:"taxaCip",h:"Taxa CIP",f:"p"},{k:"arrTaxaCip",h:"Arr taxa CIP",f:"m"},
+ {k:"consumoIp",h:"Consumo fat. IP",f:"d"},{k:"valorFatIp",h:"Valor fat. IP",f:"m"},{k:"pda",h:"PDA",f:"m"},
+ {k:"valorTotalIp",h:"Valor total IP",f:"m"},{k:"saldo",h:"Saldo",f:"m",sign:1},{k:"analise",h:"Análise"}];
+const fmtCell=(v,f)=>f==="m"?fm(v):f==="i"?N0.format(v||0):f==="p"?N4.format(v||0):f==="d"?N2.format(v||0):(v??"");
+
+/* ============ leitura de planilhas ============ */
+async function readTable(file){
+  const name=file.name.toLowerCase();
+  if(typeof XLSX==="undefined")throw new Error("Biblioteca de planilhas não carregou. Recarregue a página.");
+  let wb;
+  if(name.endsWith(".csv")||name.endsWith(".txt")){
+    let txt=await file.text(); txt=txt.replace(/^﻿/,"");
+    const first=txt.split(/\r?\n/).slice(0,15).join("\n");
+    const fs=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length/2?";":",";
+    wb=XLSX.read(txt,{type:"string",FS:fs,raw:true});
+  } else wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+  return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""})}));
+}
+function findHeader(sheets,must){
+  for(const sh of sheets){
+    for(let i=0;i<Math.min(sh.rows.length,40);i++){
+      const r=sh.rows[i].map(norm);
+      if(must.every(m=>r.includes(m)))return{sheet:sh,idx:i,hdr:r};
+    }
+  }
+  return null;
+}
+
+/* ============ init / persistência ============ */
+let loadTimer=null;
+async function init(){
+  route();render();
+  loadTimer=setTimeout(()=>{if(!S.loaded.mun){banner("Os dados compartilhados estão demorando para carregar. A página continua funcionando; tente recarregar se nada aparecer.")}},10000);
+  const [db,user,dl]=await Promise.all([claude.use("db").catch(()=>null),claude.use("user").catch(()=>null),claude.use("downloads").catch(()=>null)]);
+  S.db=db;S.user=user;S.dl=dl;
+  if(user){
+    try{S.me.owner=!!(await user.isOwner());}catch(e){}
+    try{S.me.id=await user.id();}catch(e){}
+    try{S.me.canWrite=await user.can("data.write");}catch(e){}
+    try{const me=await user.me();S.names[S.me.id]=me?.name||"";}catch(e){}
+  }
+  computePerfil();
+  if(!db){clearTimeout(loadTimer);banner("Armazenamento compartilhado indisponível nesta visualização: dados importados ficam só nesta sessão e não serão salvos.");S.loaded={mun:true,ip:true,parc:true,corr:true,lanc:true};render();return;}
+  const fail=e=>{banner("Erro ao ler dados: "+(e?.message||e));};
+  auditSess("Acesso ao sistema");
+  addEventListener("pagehide",()=>auditSess("Saída do sistema"));
+  addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")audFlush()});
+  db.doc("config/impressao").onSnapshot(s=>{S.printCfg=s.exists?{...s.data()}:{};render();},()=>{});
+  db.doc("config/municipios").onSnapshot(s=>{clearTimeout(loadTimer);hideBanner();setMunicipios(s.exists?s.data().items:[]);S.loaded.mun=true;render();},fail);
+  db.collection("ip").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.comp]=x});S.ip=o;S.loaded.ip=true;
+    if(!S.ui.ip.comp){const cs=Object.keys(o).sort();if(cs.length)S.ui.ip.comp=cs[cs.length-1];}
+    if(!S.ui.pr.comp){const cs=Object.keys(o).sort();S.ui.pr.comp=cs.length?Number(cs[cs.length-1]):nowComp();subPredios();}
+    render();},fail);
+  db.collection("parcelamentos").onSnapshot(q=>{S.parc=q.docs.map(d=>({...d.data()}));S.loaded.parc=true;render();},fail);
+  db.collection("pp_comps").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.comp]=x});S.ppComps=o;
+    if(!S.ppLoaded){S.ppLoaded=true;const cs=Object.keys(o).map(Number).sort();if(cs.length&&!S.ui.pr.userSet){S.ui.pr.comp=cs[cs.length-1];subPredios();}}render();},fail);
+  db.collection("lancamentos").onSnapshot(q=>{S.lanc=q.docs.map(d=>({...d.data()}));S.loaded.lanc=true;render();},fail);
+  db.collection("correcoes").onSnapshot(q=>{S.corr=q.docs.map(d=>({...d.data()}));S.loaded.corr=true;render();},fail);
+  db.collection("comentarios").onSnapshot(q=>{S.coment=q.docs.map(d=>({...d.data()}));render();if(S.openCom)refreshComList();},fail);
+  db.collection("perfis").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.uid]=x.perfil});S.perfis=o;computePerfil();render();},()=>{});
+}
+function computePerfil(){
+  let p=S.perfis[S.me.id];
+  if(S.me.owner)p="administrador";
+  if(!p)p=S.me.canWrite===false?"consulta":"operador";
+  S.me.perfil=p;
+  $("#whoPerfil").textContent=PERFIS[p];
+  $("#whoName").textContent=S.names[S.me.id]||(S.user?"Você":"Visitante");
+  $("#tabAud").style.display=can("admin")?"":"none";
+  if(can("admin")&&S.db&&!S.audSub){S.audSub=true;
+    const subs={},evs={};
+    const rebuild=()=>{S.aud=Object.values(evs).flat().sort((x,y)=>y.em-x.em);S.audLoaded=true;if(S.ui.tab==="auditagem")render();};
+    const onE=e=>{S.audLoaded=true;S.audErr=e?.message||String(e);if(S.ui.tab==="auditagem")render();};
+    S.db.collection("auditoria").onSnapshot(q=>{S.audErr=null;q.docs.forEach(d=>{const u=d.data().uid;if(!u||subs[u])return;
+      subs[u]=S.db.collection(`auditoria/${u}/ev`).onSnapshot(qq=>{evs[u]=qq.docs.flatMap(x=>x.data().events||[]);rebuild()},onE)});rebuild()},onE);}
+}
+function subPredios(){
+  const c=S.ui.pr.comp; if(!S.db||!c||S.predComp===c)return;
+  if(S.predUnsub){try{S.predUnsub()}catch(e){}}
+  S.predComp=c;S.predios={};
+  S.predUnsub=S.db.collection("predios").where("comp","==",c).onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.cod]=x});S.predios=o;render();},e=>banner("Erro ao ler prédios: "+(e?.message||e)));
+}
+function banner(t){const b=$("#banner");b.textContent=t;b.style.display="block"}
+function hideBanner(){$("#banner").style.display="none"}
+async function resolveNames(ids){
+  if(!S.user)return; const need=ids.filter(i=>i&&!(i in S.names)); if(!need.length)return;
+  try{const ps=await S.user.profiles(need);need.forEach(i=>S.names[i]=ps?.[i]?.name||"");render();}catch(e){need.forEach(i=>S.names[i]="")}
+}
+const nameOf=id=>S.names[id]||"Usuário";
+
+/* ============ roteamento ============ */
+function route(){const h=location.hash.slice(1);S.ui.tab=["ip","predios","parcelamentos","correcoes","creditos-debitos","config","auditagem"].includes(h)?h:"ip";
+  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===S.ui.tab));}
+addEventListener("hashchange",()=>{route();render()});
+
+/* ============ render principal ============ */
+let renderQ=false;
+function render(){if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{renderQ=false;doRender()})}
+function doRender(){
+  const m=$("#main"),t=S.ui.tab;
+  const keepFocus=document.activeElement&&document.activeElement.id;const selS=document.activeElement?.selectionStart;
+  if(t==="ip")m.innerHTML=viewIP();else if(t==="predios")m.innerHTML=viewPredios();
+  else if(t==="parcelamentos")m.innerHTML=viewParc();else if(t==="correcoes")m.innerHTML=viewCorr();else if(t==="creditos-debitos")m.innerHTML=viewLanc();else if(t==="auditagem")m.innerHTML=viewAud();else m.innerHTML=viewConfig();
+  if(t==="creditos-debitos"&&S.ui.cd.focus){const r=document.getElementById("cd_"+S.ui.cd.focus);if(r)r.scrollIntoView({block:"center"})}
+  if(t==="correcoes"&&S.ui.co.focus){const r=document.getElementById("co_"+S.ui.co.focus);if(r){r.scrollIntoView({block:"center"});}}
+  if(keepFocus){const el=document.getElementById(keepFocus);if(el){el.focus();try{if(selS!=null)el.setSelectionRange(selS,selS)}catch(e){}}}
+}
+const opts=(arr,sel,all="Todos")=>`<option value="">${esc(all)}</option>`+arr.map(v=>`<option value="${esc(v)}"${String(v)===String(sel)?" selected":""}>${esc(v)}</option>`).join("");
+const uniq=a=>[...new Set(a.filter(v=>v!==""&&v!=null))].sort((x,y)=>String(x).localeCompare(String(y),"pt"));
+
+/* ============ ABA IP ============ */
+function ipRows(){
+  const f=S.ui.ip; let rows=[];
+  const comps=f.comp?[f.comp]:Object.keys(S.ip);
+  comps.forEach(c=>(S.ip[c]?.rows||[]).forEach(r=>{const mu=munOf(r.parceiro);rows.push({...r,municipio:mu?.municipio||r.nome,reg:mu?.reg||"",cigip:mu?.cigip||"",semCad:!mu,corr:corrDe(r.comp,codKey(r.parceiro)).length})}));
+  return rows;
+}
+function ipFiltered(){
+  const f=S.ui.ip,q=norm(f.q);
+  let r=ipRows().filter(x=>(!f.resp||x.responsavel===f.resp)&&(!f.enc||x.encontro===f.enc)&&(!f.an||x.analise===f.an)&&(!f.reg||x.reg===f.reg)&&(!f.cigip||x.cigip===f.cigip)
+    &&(!q||norm([x.municipio,x.nome,x.parceiro,x.conta].join(" ")).includes(q)));
+  const k=f.sort,d=f.dir;
+  r.sort((a,b)=>{const va=a[k],vb=b[k];return(typeof va==="number"&&typeof vb==="number"?va-vb:String(va??"").localeCompare(String(vb??""),"pt",{numeric:true}))*d});
+  return r;
+}
+function viewIP(){
+  if(!S.loaded.ip)return`<div class="empty">Carregando dados de IP…</div>`;
+  const f=S.ui.ip,all=ipRows(),rows=ipFiltered(),comps=Object.keys(S.ip).sort().reverse();
+  const sum=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
+  const pdaN=rows.filter(r=>Math.abs(r.pda||0)>0.004).length, def=rows.filter(r=>(r.saldo||0)<0).length, semCad=rows.filter(r=>r.semCad).length;
+  const PG=100,pages=Math.max(1,Math.ceil(rows.length/PG)); if(f.page>=pages)f.page=pages-1;
+  const pr=rows.slice(f.page*PG,f.page*PG+PG);
+  const meta=f.comp&&S.ip[f.comp];
+  let h=`<div class="bar">
+   <label>Competência<select id="fComp">${opts(comps,f.comp,"Todas")}</select></label>
+   <label>Responsável<select id="fResp">${opts(uniq(all.map(r=>r.responsavel)),f.resp)}</select></label>
+   <label>Encontro de contas<select id="fEnc">${opts(uniq(all.map(r=>r.encontro)),f.enc)}</select></label>
+   <label>Análise<select id="fAn">${opts(uniq(all.map(r=>r.analise)),f.an)}</select></label>
+   <label>Região<select id="fReg">${opts(uniq(all.map(r=>r.reg)),f.reg)}</select></label>
+   <label>Ativo<select id="fCig">${opts(["SIM","NÃO"],f.cigip)}</select></label>
+   <label>Busca<input type="text" id="fQ" placeholder="Município, parceiro, conta…" value="${esc(f.q)}"></label>
+   <button class="btn" id="fClr">Limpar</button><span class="sp"></span>
+   ${can("importar")?`<button class="btn pri" id="ipImp">Importar planilha / CSV</button>`:""}
+   <button class="btn" data-print="ip">🖨 Imprimir</button>${S.dl?`<button class="btn" id="ipCsv">Exportar CSV</button><button class="btn" id="ipXls">Exportar XLSX</button>`:`<button class="btn" id="ipCopy">Copiar tabela</button>`}
+  </div>`;
+  if(!comps.length)return h+`<div class="card empty">Nenhuma competência importada ainda.${can("importar")?" Use <b>Importar planilha / CSV</b> para carregar o arquivo do convênio (ex.: CONVENIO CIP EQTL AL 09.2026).":""}</div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" hidden>`;
+  h+=`<div class="kpis">
+   <div class="kpi"><span>Linhas</span><b>${N0.format(rows.length)}</b></div>
+   <div class="kpi"><span>Vlr arrecadado</span><b>${fm(sum("vlrArr"))}</b></div>
+   <div class="kpi"><span>Valor total IP</span><b>${fm(sum("valorTotalIp"))}</b></div>
+   <div class="kpi"><span>Saldo</span><b class="${sum("saldo")<0?"neg":""}">${fm(sum("saldo"))}</b></div>
+   <div class="kpi"><span>Deficitários</span><b class="${def?"neg":""}">${def}</b></div>
+   <div class="kpi"><span>PDA ≠ 0</span><b class="${pdaN?"neg":""}">${pdaN}</b>${pdaN?` <span class="sub">${fm(sum("pda"))}</span>`:""}</div>
+  </div>`;
+  if(semCad)h+=`<div class="note warn" style="margin-bottom:10px">${semCad} linha(s) com PARCEIRO NEGOCIO fora da lista de municípios — exibindo o NOME da planilha. Ajuste em Configurações › Municípios.</div>`;
+  if(meta)h+=`<div class="sub" style="margin-bottom:6px">Competência ${esc(meta.comp)} · arquivo ${esc(meta.arquivo||"—")} · importado em ${meta.em?new Date(meta.em).toLocaleString("pt-BR"):"—"}${can("admin")?` · <a href="#ip" id="ipDel" style="color:var(--bad)">excluir competência</a>`:""}</div>`;
+  h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr>${GRID_IP.map(c=>`<th data-k="${c.k}" class="${c.f?"num":""}${c.stick?" stick":""}">${esc(c.h)}${f.sort===c.k?`<span class="ar"> ${f.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
+  h+=pr.map(r=>`<tr>${GRID_IP.map(c=>{const v=r[c.k];let cls=c.f?"num":"";if(c.sign&&v<0)cls+=" neg";if(c.k==="pda"&&Math.abs(v||0)>0.004)cls+=" neg";if(c.stick)cls+=" stick";
+     let txt=esc(fmtCell(v,c.f));if(c.k==="analise")txt=v?`<span class="badge ${/DEFICIT/.test(v)?"bad":"ok"}">${esc(v)}</span>`:"";
+     if(c.k==="corr")txt=corrCell(r.comp,codKey(r.parceiro));
+     if(c.k==="municipio"&&r.semCad)txt+=` <span class="badge warn" title="Parceiro fora da lista">?</span>`;
+     return`<td class="${cls}">${txt}</td>`}).join("")}</tr>`).join("")||`<tr><td colspan="${GRID_IP.length}" class="empty">Nenhuma linha com esses filtros.</td></tr>`;
+  h+=`</tbody><tfoot><tr>${GRID_IP.map((c,i)=>{if(i===0)return`<td>Total</td>`;if(c.f&&c.f!=="p")return`<td class="num${c.sign&&sum(c.k)<0?" neg":""}">${esc(fmtCell(sum(c.k),c.f))}</td>`;return`<td${c.stick?' class="stick"':""}></td>`}).join("")}</tr></tfoot></table></div>`;
+  if(pages>1)h+=`<div class="pager">Página ${f.page+1} de ${pages}<button class="btn sm" id="pgP"${f.page?"":" disabled"}>‹</button><button class="btn sm" id="pgN"${f.page<pages-1?"":" disabled"}>›</button></div>`;
+  h+=`</div>`;
+  // resumo por responsável
+  const grp={};rows.forEach(r=>{const g=grp[r.responsavel||"—"]??={n:0,arr:0,ip:0,saldo:0,def:0};g.n++;g.arr+=r.vlrArr||0;g.ip+=r.valorTotalIp||0;g.saldo+=r.saldo||0;if((r.saldo||0)<0)g.def++;});
+  h+=`<div class="sec-title"><h2>Resumo por responsável</h2><span class="sub">segue os filtros acima</span></div>
+  <div class="card"><table class="g"><thead><tr><th>Responsável</th><th class="num">Municípios</th><th class="num">Vlr arrecadado</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th class="num">Deficitários</th></tr></thead><tbody>
+  ${Object.entries(grp).sort().map(([k,g])=>`<tr><td>${esc(k)}</td><td class="num">${g.n}</td><td class="num">${fm(g.arr)}</td><td class="num">${fm(g.ip)}</td><td class="num${g.saldo<0?" neg":""}">${fm(g.saldo)}</td><td class="num">${g.def}</td></tr>`).join("")}
+  </tbody></table></div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" hidden>`;
+  return h;
+}
+
+/* --- importação IP --- */
+async function importIP(file){
+  let sheets;try{sheets=await readTable(file)}catch(e){return modalMsg("Não foi possível ler o arquivo",esc(e.message||e))}
+  const need=IPCOLS.map(c=>c[0]);
+  const hd=findHeader(sheets,["COMPETENCIA","CONTA CONTRATO"]);
+  if(!hd)return modalMsg("Planilha fora do padrão",`Não encontrei a linha de cabeçalho com <b>COMPETENCIA</b> e <b>CONTA CONTRATO</b>.<br><br>Colunas esperadas:<br><span class="sub">${need.map(esc).join(", ")}</span>`);
+  const miss=need.filter(c=>!hd.hdr.includes(c));
+  if(miss.length)return modalMsg("Colunas ausentes",`A aba <b>${esc(hd.sheet.name)}</b> não tem: <ul class="tight">${miss.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>Corrija a planilha e importe de novo.`);
+  const ix=Object.fromEntries(IPCOLS.map(([n,k])=>[k,hd.hdr.indexOf(n)]));
+  const byComp={},bad=[];
+  hd.sheet.rows.slice(hd.idx+1).forEach((r,i)=>{
+    const g=k=>r[ix[k]];
+    const conta=String(g("conta")??"").trim(),parc=String(g("parceiro")??"").trim();
+    if(!conta&&!parc)return;
+    const comp=String(g("comp")??"").replace(/\D/g,"");
+    if(!compOk(comp)){bad.push(hd.idx+2+i);return;}
+    const o={};IPCOLS.forEach(([,k,t])=>{const v=g(k);o[k]=t==="t"?String(v??"").trim():t==="i"?Math.round(parseBR(v)):parseBR(v)});
+    o.comp=comp;o.parceiro=codKey(o.parceiro)||o.parceiro;o.analise=o.analise.toUpperCase();
+    (byComp[comp]??=[]).push(o);
+  });
+  const comps=Object.keys(byComp).sort();
+  if(!comps.length)return modalMsg("Nada para importar","Nenhuma linha válida encontrada (COMPETENCIA deve ser AAAACC, ex.: 202609).");
+  const rowsAll=comps.flatMap(c=>byComp[c]);
+  const sem=rowsAll.filter(r=>!munOf(r.parceiro)), pda=rowsAll.filter(r=>Math.abs(r.pda)>0.004);
+  const exist=comps.filter(c=>S.ip[c]);
+  const body=`<div>Arquivo <b>${esc(file.name)}</b> · aba <b>${esc(hd.sheet.name)}</b></div>
+   <table class="g"><thead><tr><th>Competência</th><th class="num">Linhas</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
+   ${comps.map(c=>{const rs=byComp[c];return`<tr><td>${esc(c)}</td><td class="num">${rs.length}</td><td class="num">${fm(rs.reduce((s,r)=>s+r.valorTotalIp,0))}</td><td class="num">${fm(rs.reduce((s,r)=>s+r.saldo,0))}</td><td>${S.ip[c]?'<span class="badge warn">substitui</span>':'<span class="badge ok">nova</span>'}</td></tr>`}).join("")}</tbody></table>
+   ${pda.length?`<div class="note warn"><b>Atenção — PDA com valor em ${pda.length} linha(s):</b><ul class="tight">${pda.slice(0,12).map(r=>`<li>${esc(munOf(r.parceiro)?.municipio||r.nome)} (${esc(r.comp)}): ${fm(r.pda)}</li>`).join("")}${pda.length>12?"<li>…</li>":""}</ul></div>`:`<div class="note">Nenhum valor de PDA nesta planilha.</div>`}
+   ${sem.length?`<div class="note warn">${sem.length} parceiro(s) não estão na lista de municípios: ${sem.slice(0,8).map(r=>esc(r.parceiro+" "+r.nome)).join("; ")}${sem.length>8?"…":""}</div>`:""}
+   ${bad.length?`<div class="note warn">${bad.length} linha(s) ignoradas por COMPETENCIA inválida (linhas ${bad.slice(0,10).join(", ")}${bad.length>10?"…":""}).</div>`:""}
+   ${exist.length?`<div class="note warn">A(s) competência(s) ${exist.map(esc).join(", ")} já existe(m) e será(ão) substituída(s).</div>`:""}`;
+  modal({title:"Confirmar importação",body,ok:"Importar",onOk:async()=>{
+    for(const c of comps){
+      const doc={comp:c,rows:byComp[c],arquivo:file.name,em:Date.now(),por:S.me.id||""};
+      const old=S.ip[c];
+      if(S.db)await S.db.doc("ip/"+c).set(doc); else S.ip[c]=doc;
+      audit("IP",old?"Substituição de competência":"Importação","Competência "+c,old?ipResumo(old):null,ipResumo(doc));
+    }
+    S.ui.ip.comp=comps[comps.length-1];toast(`${rowsAll.length} linhas importadas`);render();
+  }});
+}
+
+/* --- exportação --- */
+function toCSV(head,rows){const q=v=>{const s=String(v??"");return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  return"﻿"+[head.map(q).join(";"),...rows.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):q(v)).join(";"))].join("\r\n")}
+async function save(filename,data){
+  if(!S.dl)return toast("Download indisponível nesta visualização");
+  try{await S.dl.save({filename,data});}catch(e){if(e?.code!=="declined")toast("Não foi possível salvar: "+(e?.message||e?.code||e));}
+}
+function ipExportData(){
+  const cols=IPCOLS.map(c=>c[0]==="RESPONSAVEL"?"RESPONSÁVEL":c[0]);cols.splice(3,0,"MUNICIPIO (AJUSTADO)","REGIAO");cols.push("CORREÇÕES");
+  const rows=ipFiltered().map(r=>{const a=IPCOLS.map(([,k])=>r[k]);a.splice(3,0,r.municipio,r.reg);a.push(r.corr);return a});
+  return{cols,rows};
+}
+function xlsxBlob(sheets){const wb=XLSX.utils.book_new();sheets.forEach(([n,cols,rows])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([cols,...rows]),n.slice(0,31)));
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})])}
+
+/* ============ ABA PRÉDIOS ============ */
+function parcAtivosPredios(cod,comp){
+  return S.parc.filter(p=>p.cod===cod&&norm(p.tipo).startsWith("PREDIO")&&p.status==="ATIVO"&&(!p.ini||mmaaToComp(p.ini)<=comp)&&(!p.fim||mmaaToComp(p.fim)>=comp));
+}
+function predRows(){
+  const f=S.ui.pr,c=Number(f.comp),q=norm(f.q);
+  let rows=S.mun.map(m=>{const it=S.predios[m.cod]||{};const ps=parcAtivosPredios(m.cod,c);
+    const parc=ps.reduce((s,p)=>s+(p.valor||0),0);
+    const info=ps.map(p=>p.ini&&p.parcelas?`${monthsDiff(mmaaToComp(p.ini),c)+1}/${p.parcelas}`:"").filter(Boolean).join(", ");
+    const fat=it.faturas||0,deb=lancSoma(c,m.cod,"DÉBITO"),cred=lancSoma(c,m.cod,"CRÉDITO"),nDeb=lancDe(c,m.cod,"DÉBITO").length,nCred=lancDe(c,m.cod,"CRÉDITO").length;
+    return{cod:m.cod,municipio:m.municipio,reg:m.reg,cigip:m.cigip,fat,parc,info,deb,cred,nDeb,nCred,corrV:corrSoma(c,m.cod),corrD:corrDif(c,m.cod),corr:corrDe(c,m.cod).length,total:fat+corrDif(c,m.cod)+parc+deb-cred}});
+  rows=rows.filter(r=>(!f.reg||r.reg===f.reg)&&(!f.cigip||r.cigip===f.cigip)&&(!q||norm(r.municipio+" "+r.cod).includes(q))&&(!f.only||r.fat||r.parc||r.deb||r.cred||r.corr));
+  const k=f.sort,d=f.dir;rows.sort((a,b)=>(typeof a[k]==="number"?a[k]-b[k]:String(a[k]).localeCompare(String(b[k]),"pt"))*d);
+  return rows;
+}
+function viewPredios(){
+  if(!S.loaded.mun)return`<div class="empty">Carregando…</div>`;
+  const f=S.ui.pr;if(!f.comp){f.comp=nowComp();subPredios();}
+  const rows=predRows(),ed=can("editar")&&!!S.db;resolveNames(Object.values(S.ppComps).map(x=>x.criadoPor).filter(Boolean));
+  const sum=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
+  const cols=[["municipio","Município"],["reg","Reg."],["fat","Total faturas",1],["corrV","Corrigidos",1],["parc","Parcelamentos",1],["deb","Outros débitos",1],["cred","Outros créditos",1],["total","Total",1]];
+  let h=`<div class="bar">
+   ${Object.keys(S.ppComps).length?`<label>Competências abertas<select id="prOpen">${opts(Object.keys(S.ppComps).sort().reverse(),S.ppComps[f.comp]?String(f.comp):"","—")}</select></label>`:""}
+   <label>Competência<span style="display:flex;gap:4px"><button class="btn sm" id="cPrev">‹</button><input type="text" id="prComp" value="${esc(f.comp)}" style="width:90px;text-align:center"><button class="btn sm" id="cNext">›</button></span></label>
+   <label>Região<select id="prReg">${opts(uniq(S.mun.map(m=>m.reg)),f.reg)}</select></label>
+   <label>Ativo<select id="prCig">${opts(["SIM","NÃO"],f.cigip)}</select></label>
+   <label>Busca<input type="text" id="prQ" value="${esc(f.q)}" placeholder="Município ou código"></label>
+   <label style="flex-direction:row;align-items:center;gap:6px;text-transform:none;font-size:13px;color:var(--ink)"><input type="checkbox" id="prOnly"${f.only?" checked":""}> Só com valores</label>
+   <span class="sp"></span>
+   ${ed?`<button class="btn pri" id="prNew">Nova competência</button>`:""}
+   <button class="btn" data-print="pr">🖨 Imprimir</button>${S.dl?`<button class="btn" id="prCsv">Exportar CSV</button><button class="btn" id="prXls">Exportar XLSX</button>`:`<button class="btn" id="prCopy">Copiar tabela</button>`}
+  </div>
+  <div class="kpis">
+   <div class="kpi"><span>Total faturas</span><b>${fm(sum("fat"))}</b></div>
+   <div class="kpi"><span>Corrigidos</span><b>${fm(sum("corrV"))}</b> <span class="sub">${sum("corr")} correção(ões) · dif. ${fm(sum("corrD"))}</span></div>
+   <div class="kpi"><span>Parcelamentos (prédios)</span><b>${fm(sum("parc"))}</b></div>
+   <div class="kpi"><span>Outros débitos</span><b>${fm(sum("deb"))}</b></div>
+   <div class="kpi"><span>Outros créditos</span><b>${fm(sum("cred"))}</b></div>
+   <div class="kpi"><span>Total geral</span><b>${fm(sum("total"))}</b></div>
+  </div>
+  ${S.ppLoaded&&!S.ppComps[f.comp]?`<div class="note warn" style="margin-bottom:10px">A competência <b>${esc(f.comp)}</b> ainda não foi aberta em PP.${ed?` Use <b>Nova competência</b> para criar os registros dos municípios ativos.`:""}</div>`:
+    S.ppComps[f.comp]?`<div class="sub" style="margin-bottom:4px">Competência aberta em ${dt(S.ppComps[f.comp].criadoEm)} por ${esc(nameOf(S.ppComps[f.comp].criadoPor))} · ${S.ppComps[f.comp].municipios} municípios</div>`:""}
+  <div class="sub" style="margin-bottom:6px">Total = faturas + diferença das correções (corrigido − atual; correções sem valor corrigido não alteram) + parcelamentos de PRÉDIOS ativos + outros débitos − outros créditos (lançados na aba Créditos/Débitos).${ed?" Clique nos valores para editar; salva ao sair do campo.":""}</div>
+  <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th>${cols.map(([k,l,n])=>`<th data-pk="${k}" class="${n?"num":""}">${l}${f.sort===k?`<span class="ar"> ${f.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
+  const cell=(r,k)=>ed?`<input class="cell" id="c_${esc(r.cod)}_${k}" data-cod="${esc(r.cod)}" data-f="${k}" value="${r[k]?esc(N2.format(r[k])):""}" placeholder="0,00">`:esc(fm(r[k]));
+  h+=rows.map(r=>`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.reg)}</td>
+    <td class="num">${cell(r,"fat")}</td><td class="num">${r.corr?`${fm(r.corrV)} ${corrCell(f.comp,r.cod)}<div class="sub ${r.corrD<0?"neg":""}">dif. ${fm(r.corrD)}</div>`:'<span class="zero">—</span>'}</td><td class="num">${fm(r.parc)}${r.info?` <span class="sub">${esc(r.info)}</span>`:""}</td>
+    <td class="num">${lancCell(f.comp,r.cod,"DÉBITO")}</td><td class="num">${lancCell(f.comp,r.cod,"CRÉDITO")}</td><td class="num${r.total<0?" neg":""}"><b>${fm(r.total)}</b></td></tr>`).join("")||`<tr><td colspan="9" class="empty">${S.mun.length?"Nenhum município com esses filtros.":"Lista de municípios vazia — cadastre em Configurações."}</td></tr>`;
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num">${fm(sum("fat"))}</td><td class="num">${fm(sum("corrV"))} <span class="sub">(${sum("corr")})</span><div class="sub">dif. ${fm(sum("corrD"))}</div></td><td class="num">${fm(sum("parc"))}</td><td class="num">${fm(sum("deb"))} <span class="sub">(${sum("nDeb")})</span></td><td class="num">${fm(sum("cred"))} <span class="sub">(${sum("nCred")})</span></td><td class="num">${fm(sum("total"))}</td></tr></tfoot></table></div></div>
+`;
+  return h;
+}
+function sugestaoCompPP(){const cs=Object.keys(S.ppComps).map(Number).sort();if(cs.length)return addMonths(cs[cs.length-1],1);
+  const ips=Object.keys(S.ip).map(Number).sort();return ips.length?ips[ips.length-1]:nowComp()}
+function resumoNovaComp(c){const ativos=S.mun.filter(m=>m.cigip==="SIM");
+  const ps=ativos.flatMap(m=>parcAtivosPredios(m.cod,c));return{ativos,nParc:ps.length,vParc:ps.reduce((s,p)=>s+(p.valor||0),0)}}
+function novaCompPP(){
+  if(!can("editar")||!S.db)return;
+  const sug=sugestaoCompPP();
+  const info=c=>{if(!compOk(c))return`<span class="err">Competência deve ser AAAACC (ex.: 202611).</span>`;
+    if(S.ppComps[c])return`<div class="note warn">A competência <b>${esc(c)}</b> já foi aberta em ${dt(S.ppComps[c].criadoEm)}.</div>`;
+    const r=resumoNovaComp(Number(c));
+    return`<div class="note">Serão criados registros em branco para <b>${r.ativos.length}</b> municípios ativos na competência <b>${esc(c)}</b>.<br>
+      Parcelamentos de PRÉDIOS ativos nessa competência: <b>${r.nParc}</b> (${fm(r.vParc)}/mês), já considerados no total de cada município.</div>`};
+  modal({title:"Nova competência em PP",body:`<label>Competência (AAAACC)<input type="text" id="ncComp" value="${esc(sug)}" style="width:140px"></label>
+    <div class="sub">Sugestão: mês seguinte à última competência aberta${Object.keys(S.ppComps).length?"":" (ou a última de IP)"}.</div>
+    <div id="ncInfo">${info(String(sug))}</div><div class="err" id="ncErr"></div>`,ok:"Criar competência",onOk:async()=>{
+    const c=$("#ncComp").value.replace(/\D/g,""),e=t=>{$("#ncErr").textContent=t;return false};
+    if(!compOk(c))return e("Competência inválida.");if(S.ppComps[c])return e("Essa competência já existe.");
+    const comp=Number(c),r=resumoNovaComp(comp);if(!r.ativos.length)return e("Nenhum município ativo na lista.");
+    let exist={};try{const q=await S.db.collection("predios").where("comp","==",comp).get();q.docs.forEach(d=>{const x=d.data();exist[x.cod]=x})}catch(er){}
+    const todo=r.ativos.filter(m=>!exist[m.cod]);const now=Date.now();
+    for(let i=0;i<todo.length;i+=8){
+      $("#ncErr").textContent=`Criando registros… ${Math.min(i+8,todo.length)}/${todo.length}`;
+      await Promise.all(todo.slice(i,i+8).map(m=>{const ps=parcAtivosPredios(m.cod,comp);
+        return S.db.doc(`predios/${comp}_${m.cod}`).set({comp,cod:m.cod,faturas:0,debitos:0,creditos:0,obs:"",parcelamentos:ps.reduce((s,p)=>s+(p.valor||0),0),
+          parcInfo:ps.map(p=>p.ini&&p.parcelas?`${monthsDiff(mmaaToComp(p.ini),comp)+1}/${p.parcelas}`:"").filter(Boolean).join(", "),em:now,por:S.me.id||""})}));
+    }
+    await S.db.doc("pp_comps/"+comp).set({comp,criadoEm:now,criadoPor:S.me.id||"",municipios:r.ativos.length,parcelamentos:r.nParc,valorParcelamentos:r.vParc});
+    audit("PP","Nova competência","Competência "+comp,null,{municipios:r.ativos.length,parcelas:r.nParc,valor:r.vParc});
+    S.ui.pr.comp=comp;S.ui.pr.userSet=true;subPredios();toast(`Competência ${comp} aberta: ${todo.length} registros criados`);
+  }});
+  $("#ncComp").addEventListener("input",ev=>{$("#ncInfo").innerHTML=info(ev.target.value.replace(/\D/g,""))});
+}
+const PRF={fat:"faturas",deb:"debitos",cred:"creditos",obs:"obs"};
+async function savePredio(cod,field,val){
+  const c=Number(S.ui.pr.comp);const cur=S.predios[cod]||{comp:c,cod,faturas:0,debitos:0,creditos:0,obs:""};
+  const k=PRF[field];const nv=field==="obs"?String(val).trim():parseBR(val);
+  if(cur[k]===nv)return;
+  const doc={comp:c,cod,faturas:cur.faturas||0,debitos:cur.debitos||0,creditos:cur.creditos||0,obs:cur.obs||"",[k]:nv,em:Date.now(),por:S.me.id||""};
+  S.predios[cod]=doc;render();
+  try{await S.db.doc(`predios/${c}_${cod}`).set(doc);auditChange("PP","Edição",`${munOf(cod)?.municipio||cod} · ${c}`,{[k]:cur[k]},{[k]:nv})}catch(e){toast("Erro ao salvar: "+(e?.message||e))}
+}
+async function importPredios(file){
+  let sheets;try{sheets=await readTable(file)}catch(e){return modalMsg("Não foi possível ler o arquivo",esc(e.message||e))}
+  const ALI={cod:["COD_PARC","PARCEIRO NEGOCIO","PARCEIRO","COD PARC"],mun:["MUNICIPIO"],fat:["TOTAL FATURAS","FATURAS","FATS_PREDIOS","VALOR FATURAS"],deb:[],cred:[],comp:["COMPETENCIA"]};
+  let hd=null;
+  for(const sh of sheets){for(let i=0;i<Math.min(sh.rows.length,40)&&!hd;i++){const r=sh.rows[i].map(norm);if((ALI.cod.some(a=>r.includes(a))||r.includes("MUNICIPIO"))&&[...ALI.fat,...ALI.deb,...ALI.cred].some(a=>r.includes(a)))hd={sheet:sh,idx:i,hdr:r};}if(hd)break;}
+  if(!hd)return modalMsg("Planilha fora do padrão","Esperado: <b>COD_PARC</b> (ou PARCEIRO NEGOCIO) ou <b>MUNICIPIO</b>, e <b>TOTAL FATURAS</b>. Opcional: <b>COMPETENCIA</b>. Créditos e débitos são lançados na aba Créditos/Débitos.");
+  const col=a=>{for(const n of a){const i=hd.hdr.indexOf(n);if(i>=0)return i}return-1};
+  const ic={cod:col(ALI.cod),mun:col(ALI.mun),fat:col(ALI.fat),deb:col(ALI.deb),cred:col(ALI.cred),comp:col(ALI.comp)};
+  const items=[],nf=[];
+  hd.sheet.rows.slice(hd.idx+1).forEach(r=>{
+    let m=ic.cod>=0?munOf(r[ic.cod]):null; if(!m&&ic.mun>=0)m=S.munByName.get(norm(r[ic.mun]));
+    const label=(ic.mun>=0?r[ic.mun]:"")||(ic.cod>=0?r[ic.cod]:"");
+    if(!m){if(String(label).trim())nf.push(label);return}
+    const comp=ic.comp>=0&&compOk(String(r[ic.comp]).replace(/\D/g,""))?Number(String(r[ic.comp]).replace(/\D/g,"")):Number(S.ui.pr.comp);
+    items.push({comp,cod:m.cod,municipio:m.municipio,fat:ic.fat>=0?parseBR(r[ic.fat]):null,deb:ic.deb>=0?parseBR(r[ic.deb]):null,cred:ic.cred>=0?parseBR(r[ic.cred]):null});
+  });
+  if(!items.length)return modalMsg("Nada para importar","Nenhum município reconhecido."+(nf.length?" Não encontrados: "+nf.slice(0,10).map(esc).join(", "):""));
+  const comps=uniq(items.map(i=>i.comp));
+  modal({title:"Importar faturas de PP",body:`<div>${items.length} município(s) · competência(s) ${comps.map(esc).join(", ")}</div>
+   <div class="sub">Colunas lidas: Total faturas.</div>
+   ${nf.length?`<div class="note warn">${nf.length} linha(s) sem município reconhecido: ${nf.slice(0,10).map(esc).join(", ")}${nf.length>10?"…":""}</div>`:""}`,ok:"Importar",onOk:async()=>{
+    let n=0;
+    for(const it of items){
+      const ref=S.db.doc(`predios/${it.comp}_${it.cod}`);let cur={};
+      if(it.comp===Number(S.ui.pr.comp))cur=S.predios[it.cod]||{};else{try{const s=await ref.get();if(s.exists)cur=s.data()}catch(e){}}
+      auditChange("PP","Importação de faturas",`${it.municipio} · ${it.comp}`,{faturas:cur.faturas??0},{faturas:it.fat??cur.faturas??0});
+      await ref.set({comp:it.comp,cod:it.cod,faturas:it.fat??cur.faturas??0,debitos:it.deb??cur.debitos??0,creditos:it.cred??cur.creditos??0,obs:cur.obs||"",em:Date.now(),por:S.me.id||""});n++;
+    }
+    toast(n+" municípios atualizados");
+  }});
+}
+function predExportData(){const c=S.ui.pr.comp;return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","REGIAO","TOTAL FATURAS","CORRIGIDOS","QTD CORREÇÕES","DIFERENÇA CORREÇÕES","PARCELAMENTOS","PARCELAS","OUTROS DEBITOS","QTD DEBITOS","OUTROS CREDITOS","QTD CREDITOS","TOTAL"],
+  rows:predRows().map(r=>[String(c),r.cod,r.municipio,r.reg,r.fat,r.corrV,r.corr,r.corrD,r.parc,r.info,r.deb,r.nDeb,r.cred,r.nCred,r.total])}}
+
+/* ============ ABA PARCELAMENTOS ============ */
+function parcRows(){const f=S.ui.pa,q=norm(f.q);
+  return S.parc.filter(p=>(!f.tipo||p.tipo===f.tipo)&&(!f.st||p.status===f.st)&&(!q||norm([p.municipio,p.termo,p.obs].join(" ")).includes(q)))
+    .sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt")||String(a.ini).localeCompare(String(b.ini)))}
+function parcExport(){return{cols:["MUNICIPIO","COD_PARC","TERMO","TIPO","ENTRADA","PARCELAS","VALOR","INICIO","FIM","PARTICIPACAO","SITUACAO","OBSERVACOES","ENCERRADO EM","MOTIVO"],
+  rows:parcRows().map(p=>[p.municipio,p.cod,p.termo,p.tipo,p.entrada||0,p.parcelas,p.valor,p.ini,p.fim,p.part,p.status,p.obs,p.encEm?new Date(p.encEm).toLocaleDateString("pt-BR"):"",p.encMotivo||""])}}
+function viewParc(){
+  if(!S.loaded.parc)return`<div class="empty">Carregando parcelamentos…</div>`;
+  const f=S.ui.pa,c=nowComp();
+  let rows=parcRows();
+  resolveNames(rows.map(r=>r.encPor).filter(Boolean));
+  const ativos=S.parc.filter(p=>p.status==="ATIVO");
+  let h=`<div class="bar">
+   <label>Tipo<select id="paTipo">${opts(["ILUMINAÇÃO","PRÉDIOS"],f.tipo)}</select></label>
+   <label>Situação<select id="paSt">${opts(["ATIVO","ENCERRADO"],f.st,"Todas")}</select></label>
+   <label>Busca<input type="text" id="paQ" value="${esc(f.q)}" placeholder="Município, termo…"></label>
+   <span class="sp"></span>
+   ${can("editar")&&S.db?`<button class="btn pri" id="paNew">Novo parcelamento</button>`:""}
+   <button class="btn" data-print="pa">🖨 Imprimir</button>${S.dl?`<button class="btn" id="paXls">Exportar XLSX</button>`:""}
+  </div>
+  <div class="kpis">
+   <div class="kpi"><span>Ativos</span><b>${ativos.length}</b></div>
+   <div class="kpi"><span>Parcelas/mês — Iluminação</span><b>${fm(ativos.filter(p=>p.tipo==="ILUMINAÇÃO").reduce((s,p)=>s+(p.valor||0),0))}</b></div>
+   <div class="kpi"><span>Parcelas/mês — Prédios</span><b>${fm(ativos.filter(p=>p.tipo==="PRÉDIOS").reduce((s,p)=>s+(p.valor||0),0))}</b></div>
+  </div>
+  <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Município</th><th>Termo</th><th>Tipo</th><th class="num">Entrada</th><th class="num">Parcelas</th><th class="num">Valor parcela</th><th>Início</th><th>Fim</th><th>Parcela atual</th><th>Participação</th><th>Situação</th><th>Observações</th><th></th></tr></thead><tbody>`;
+  h+=rows.map(p=>{const ini=mmaaToComp(p.ini),cur=ini&&p.parcelas?monthsDiff(ini,c)+1:null;
+    const st=p.status==="ATIVO"?`<span class="badge ok">ATIVO</span>`:`<span class="badge mut" title="${esc(p.encMotivo?("Motivo: "+p.encMotivo):"")}">ENCERRADO</span>`;
+    return`<tr><td>${esc(p.municipio)}</td><td>${esc(p.termo)}</td><td>${esc(p.tipo)}</td><td class="num">${p.entrada?fm(p.entrada):""}</td><td class="num">${esc(p.parcelas||"")}</td><td class="num">${p.valor?fm(p.valor):""}</td><td>${esc(p.ini||"")}</td><td>${esc(p.fim||"")}</td>
+    <td>${cur!=null&&p.status==="ATIVO"?(cur<1?`<span class="sub">a iniciar</span>`:cur>p.parcelas?`<span class="badge warn">fim previsto passou</span>`:`${cur}/${esc(p.parcelas)}`):""}</td>
+    <td>${esc(p.part||"")}</td><td>${st}</td><td style="white-space:normal;min-width:160px">${esc(p.obs||"")}${p.status==="ENCERRADO"&&p.encEm?`<div class="sub">Encerrado em ${new Date(p.encEm).toLocaleDateString("pt-BR")} por ${esc(nameOf(p.encPor))}: ${esc(p.encMotivo||"")}</div>`:""}</td>
+    <td style="text-align:right">${p.status==="ATIVO"&&can("editar")&&S.db?`<button class="btn sm" data-edit="${esc(p.id)}">Editar</button> `:""}
+    ${p.status==="ATIVO"&&S.db?`<button class="btn sm danger" data-enc="${esc(p.id)}"${can("encerrar")?"":` disabled title="Seu perfil (${PERFIS[S.me.perfil]}) não pode encerrar parcelamentos"`}>Encerrar</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="13" class="empty">Nenhum parcelamento.</td></tr>`;
+  return h+`</tbody></table></div></div>`;
+}
+function parcForm(p){
+  const isNew=!p;p=p||{tipo:"PRÉDIOS",part:"",status:"ATIVO"};
+  const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===p.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
+  modal({wide:true,title:isNew?"Novo parcelamento":"Editar parcelamento",body:`
+   <div class="row"><label>Município<select id="pMun"><option value="">Selecione…</option>${munOpts}</select></label>
+   <label>Tipo<select id="pTipo">${["PRÉDIOS","ILUMINAÇÃO"].map(t=>`<option${t===p.tipo?" selected":""}>${t}</option>`).join("")}</select></label></div>
+   <div class="row"><label>Termo<input type="text" id="pTermo" value="${esc(p.termo||"")}"></label>
+   <label>Entrada (R$) <span class="sub">opcional</span><input type="text" id="pEnt" value="${p.entrada?esc(N2.format(p.entrada)):""}" placeholder="0,00"></label></div>
+   <div class="row"><span></span>
+   <label>Valor da parcela (R$)<input type="text" id="pValor" value="${p.valor?esc(N2.format(p.valor)):""}" placeholder="0,00"></label></div>
+   <div class="row"><label>Nº de parcelas<input type="number" min="1" id="pParc" value="${esc(p.parcelas||"")}"></label>
+   <label>Participação<select id="pPart">${["","SIM","NÃO"].map(t=>`<option${t===p.part?" selected":""}>${t}</option>`).join("")}</select></label></div>
+   <div class="row"><label>Início (MM/AAAA)<input type="text" id="pIni" value="${esc(p.ini||"")}" placeholder="01/2026"></label>
+   <label>Fim (MM/AAAA) <span class="sub">calculado se vazio</span><input type="text" id="pFim" value="${esc(p.fim||"")}" placeholder="automático"></label></div>
+   <label>Observações<textarea id="pObs" rows="2">${esc(p.obs||"")}</textarea></label>
+   <div class="err" id="pErr"></div>`,ok:"Salvar",onOk:async()=>{
+    const cod=$("#pMun").value,m=munOf(cod),ini=$("#pIni").value.trim(),parcelas=parseInt($("#pParc").value,10),valor=parseBR($("#pValor").value);
+    let fim=$("#pFim").value.trim();const e=t=>{$("#pErr").textContent=t;return false};
+    if(!m)return e("Selecione o município.");if(!(valor>0))return e("Informe o valor da parcela.");
+    if(!(parcelas>0))return e("Informe o número de parcelas.");if(!mmaaToComp(ini))return e("Início deve estar no formato MM/AAAA.");
+    if(!fim)fim=compToMmaa(addMonths(mmaaToComp(ini),parcelas-1));else if(!mmaaToComp(fim))return e("Fim deve estar no formato MM/AAAA.");
+    if(mmaaToComp(fim)<mmaaToComp(ini))return e("Fim anterior ao início.");
+    const id=p.id||uid();
+    const doc={...p,id,cod:m.cod,municipio:m.municipio,tipo:$("#pTipo").value,termo:$("#pTermo").value.trim(),entrada:parseBR($("#pEnt").value),valor,parcelas,ini,fim,part:$("#pPart").value,obs:$("#pObs").value.trim(),status:p.status||"ATIVO",
+      atualizadoEm:Date.now(),atualizadoPor:S.me.id||""};
+    if(isNew){doc.criadoEm=Date.now();doc.criadoPor=S.me.id||""}
+    await S.db.doc("parcelamentos/"+id).set(doc);auditChange("Parcelamentos",isNew?"Inclusão":"Edição",`${doc.municipio} · ${doc.tipo} · termo ${doc.termo||"—"}`,isNew?null:p,doc);toast("Parcelamento salvo");
+  }});
+}
+/* senha de confirmação (PBKDF2) */
+async function pbkdf2(pw,saltB64){
+  const enc=new TextEncoder(),salt=Uint8Array.from(atob(saltB64),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},key,256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+const newSalt=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+async function getSenha(){try{const s=await S.db.doc("senhas/"+S.me.id).get();return s.exists?s.data():null}catch(e){return null}}
+async function encerrar(id){
+  const p=S.parc.find(x=>x.id===id);if(!p)return;
+  if(!can("encerrar"))return modalMsg("Sem permissão",`Seu perfil (${PERFIS[S.me.perfil]}) não pode encerrar parcelamentos. Peça a um administrador.`);
+  if(!S.me.id)return modalMsg("Identificação indisponível","Não foi possível identificar o usuário. Recarregue a página.");
+  const sen=await getSenha();
+  modal({title:"Encerrar parcelamento",body:`
+   <div class="note"><b>${esc(p.municipio)}</b> · ${esc(p.tipo)} · termo ${esc(p.termo||"—")} · ${esc(p.parcelas)} × ${fm(p.valor)} (${esc(p.ini)} a ${esc(p.fim)})</div>
+   <label>Motivo do encerramento<textarea id="eMot" rows="3" placeholder="Ex.: quitação antecipada, renegociação no termo X…"></textarea></label>
+   ${sen?`<label>Sua senha de confirmação<input type="password" id="ePw" autocomplete="current-password"></label>`:
+     `<div class="note warn">Você ainda não tem senha de confirmação. Defina uma agora — ela será pedida em todo encerramento.</div>
+      <div class="row"><label>Nova senha (mín. 6)<input type="password" id="ePw" autocomplete="new-password"></label><label>Confirmar senha<input type="password" id="ePw2" autocomplete="new-password"></label></div>`}
+   <div class="err" id="eErr"></div>`,ok:"Encerrar parcelamento",danger:true,onOk:async()=>{
+    const mot=$("#eMot").value.trim(),pw=$("#ePw").value,e=t=>{$("#eErr").textContent=t;return false};
+    if(mot.length<5)return e("Descreva o motivo (mín. 5 caracteres).");
+    if(!pw)return e("Informe a senha.");
+    if(!window.crypto?.subtle)return e("Este navegador não permite verificar senhas aqui.");
+    if(sen){if(await pbkdf2(pw,sen.salt)!==sen.hash){auditSess("Erro de senha","Encerramento de parcelamento: "+p.municipio);return e("Senha incorreta.");}}
+    else{if(pw.length<6)return e("A senha deve ter ao menos 6 caracteres.");if(pw!==$("#ePw2").value)return e("As senhas não conferem.");
+      const salt=newSalt();await S.db.doc("senhas/"+S.me.id).set({uid:S.me.id,salt,hash:await pbkdf2(pw,salt),em:Date.now()});auditSess("Senha definida");}
+    await S.db.doc("parcelamentos/"+id).set({...p,status:"ENCERRADO",encEm:Date.now(),encPor:S.me.id,encMotivo:mot,encPerfil:S.me.perfil});
+    audit("Parcelamentos","Encerramento",`${p.municipio} · ${p.tipo} · termo ${p.termo||"—"}`,{status:"ATIVO"},{status:"ENCERRADO",encMotivo:mot});
+    toast("Parcelamento encerrado");
+  }});
+}
+
+/* ============ ABA CORREÇÕES ============ */
+function corrRows(){const f=S.ui.co,q=norm(f.q);
+  return S.corr.filter(c=>(!f.comp||String(c.comp)===f.comp)&&(!q||norm([c.municipio,c.uc,c.cod].join(" ")).includes(q)))
+    .sort((a,b)=>String(b.comp).localeCompare(String(a.comp))||a.municipio.localeCompare(b.municipio,"pt")||b.criadoEm-a.criadoEm)}
+function viewCorr(){
+  if(!S.loaded.corr)return`<div class="empty">Carregando correções…</div>`;
+  const f=S.ui.co,rows=corrRows(),ed=can("editar")&&!!S.db;
+  resolveNames(rows.flatMap(r=>[r.criadoPor,r.atualizadoPor]).filter(Boolean));
+  const sum=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
+  let h=`<div class="bar">
+   <label>Competência<select id="coComp">${opts(uniq(S.corr.map(c=>String(c.comp))).reverse(),f.comp,"Todas")}</select></label>
+   <label>Busca<input type="text" id="coQ" value="${esc(f.q)}" placeholder="Município, UC/CC…"></label>
+   <span class="sp"></span>${ed?`<button class="btn pri" id="coNew">Nova correção</button>`:""}<button class="btn" data-print="co">🖨 Imprimir</button>${S.dl?`<button class="btn" id="coXls">Exportar XLSX</button>`:""}</div>
+  <div class="kpis"><div class="kpi"><span>Correções</span><b>${rows.length}</b></div><div class="kpi"><span>Valor atual</span><b>${fm(sum("valorAtual"))}</b></div>
+   <div class="kpi"><span>Valor corrigido</span><b>${fm(sum("valorCorrigido"))}</b></div><div class="kpi"><span>Diferença</span><b class="${rows.reduce((s,c)=>s+(difC(c)||0),0)<0?"neg":""}">${fm(rows.reduce((s,c)=>s+(difC(c)||0),0))}</b></div></div>
+  <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th>UC/CC</th><th class="num">Valor atual</th><th class="num">Valor corrigido</th><th class="num">Diferença</th><th>Registrado em</th><th>Última edição</th><th class="num">Comentários</th><th></th></tr></thead><tbody>`;
+  h+=rows.map(c=>{const d=difC(c),nc=comDe(c.id).length;
+    return`<tr id="co_${esc(c.id)}"${f.focus===c.id?' class="focus"':""}><td>${esc(c.comp)}</td><td>${esc(c.municipio)}</td><td>${esc(c.uc)}</td><td class="num">${fm(c.valorAtual)}</td><td class="num">${fmo(c.valorCorrigido)}</td>
+    <td class="num ${d<0?"neg":d>0?"pos":""}">${fmo(d)}</td><td>${dt(c.criadoEm)} <span class="sub">${esc(nameOf(c.criadoPor))}</span></td><td>${c.atualizadoEm?`${dt(c.atualizadoEm)} <span class="sub">${esc(nameOf(c.atualizadoPor))}</span>`:'<span class="sub">—</span>'}</td>
+    <td class="num"><button class="btn sm" data-cocom="${esc(c.id)}">💬 ${nc}</button></td>
+    <td style="text-align:right">${ed?`<button class="btn sm" data-coedit="${esc(c.id)}">Editar</button> <button class="btn sm danger" data-codel="${esc(c.id)}">Excluir</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="10" class="empty">Nenhuma correção registrada.</td></tr>`;
+  return h+`</tbody></table></div></div>`;
+}
+function ucSugestao(comp,cod){const r=(S.ip[comp]?.rows||[]).find(x=>codKey(x.parceiro)===cod);return r?r.conta:""}
+function corrForm(c){
+  const isNew=!c;c=c||{comp:S.ui.co.comp||S.ui.ip.comp||String(nowComp())};
+  const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===c.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
+  modal({wide:true,title:isNew?"Nova correção":"Editar correção",body:`
+   <div class="row"><label>Competência (AAAACC)<input type="text" id="kComp" value="${esc(c.comp||"")}" placeholder="202609"></label>
+   <label>Município<select id="kMun"><option value="">Selecione…</option>${munOpts}</select></label></div>
+   <div class="row"><label>UC/CC<input type="text" id="kUc" value="${esc(c.uc||"")}" placeholder="Unidade consumidora ou conta contrato"></label><span></span></div>
+   <div class="row"><label>Valor atual (R$)<input type="text" id="kAt" value="${c.valorAtual!=null?esc(N2.format(c.valorAtual)):""}" placeholder="0,00"></label>
+   <label>Valor corrigido (R$) <span class="sub">opcional</span><input type="text" id="kCo" value="${c.valorCorrigido!=null?esc(N2.format(c.valorCorrigido)):""}" placeholder="0,00"></label></div>
+   ${isNew?`<label>Comentário inicial (opcional)<textarea id="kCom" rows="2"></textarea></label>`:`<div class="sub">Registrado em ${dt(c.criadoEm)} por ${esc(nameOf(c.criadoPor))}</div>`}
+   <div class="err" id="kErr"></div>`,ok:"Salvar",onOk:async()=>{
+    const e=t=>{$("#kErr").textContent=t;return false};
+    const comp=$("#kComp").value.replace(/\D/g,""),m=munOf($("#kMun").value),uc=$("#kUc").value.trim();
+    if(!compOk(comp))return e("Competência deve ser AAAACC (ex.: 202609).");if(!m)return e("Selecione o município.");if(!uc)return e("Informe a UC/CC.");
+    if(!$("#kAt").value.trim())return e("Informe o valor atual.");
+    const id=c.id||uid(),now=Date.now();
+    const doc={...c,id,comp,cod:m.cod,municipio:m.municipio,uc,valorAtual:parseBR($("#kAt").value),valorCorrigido:$("#kCo").value.trim()?parseBR($("#kCo").value):null};
+    if(isNew){doc.criadoEm=now;doc.criadoPor=S.me.id||""}else{doc.atualizadoEm=now;doc.atualizadoPor=S.me.id||""}
+    await S.db.doc("correcoes/"+id).set(doc);auditChange("Correções",isNew?"Inclusão":"Edição",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,isNew?null:c,doc);
+    const tx=isNew?$("#kCom").value.trim():"";if(tx){const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:now,por:S.me.id||""});audit("Correções","Comentário",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,null,{texto:tx})}
+    toast("Correção salva");
+  }});
+  const fill=()=>{const u=$("#kUc");if(u&&!u.value){const s=ucSugestao($("#kComp").value.replace(/\D/g,""),$("#kMun").value);if(s)u.value=s}};
+  $("#kMun")?.addEventListener("change",fill);$("#kComp")?.addEventListener("change",fill);
+}
+function corrDel(id){const c=S.corr.find(x=>x.id===id);if(!c)return;const nc=comDe(id).length;
+  modal({title:"Excluir correção",body:`Excluir a correção de <b>${esc(c.municipio)}</b> (${esc(c.comp)}, UC/CC ${esc(c.uc)}): ${fm(c.valorAtual)} → ${fmo(c.valorCorrigido)}?${nc?` Os ${nc} comentário(s) também serão excluídos.`:""}`,ok:"Excluir",danger:true,onOk:async()=>{
+    for(const k of comDe(id))await S.db.doc("comentarios/"+k.id).delete();
+    await S.db.doc("correcoes/"+id).delete();audit("Correções","Exclusão",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,pick(c,["comp","municipio","uc","valorAtual","valorCorrigido"]),null);if(S.ui.co.focus===id)S.ui.co.focus=null;toast("Correção excluída")}})}
+function comListHTML(id){const cs=comDe(id);resolveNames(cs.map(c=>c.por));
+  return cs.map(c=>`<div class="com"><span class="sub">${dt(c.em)} · ${esc(nameOf(c.por))}</span>${esc(c.texto).replace(/\n/g,"<br>")}</div>`).join("")||`<div class="sub">Nenhum comentário ainda.</div>`}
+function refreshComList(){const el=$("#comList");if(el&&S.openCom)el.innerHTML=comListHTML(S.openCom)}
+function corrComments(id){const c=S.corr.find(x=>x.id===id);if(!c)return;const ed=can("editar")&&!!S.db;
+  modal({wide:true,title:"Comentários da correção",ok:"Fechar",cancel:null,body:`<div class="note"><b>${esc(c.municipio)}</b> · ${esc(c.comp)} · UC/CC ${esc(c.uc)} · ${fm(c.valorAtual)} → ${fmo(c.valorCorrigido)}</div>
+   <div class="coms" id="comList">${comListHTML(id)}</div>
+   ${ed?`<label>Novo comentário<textarea id="comTx" rows="3" placeholder="A data e a hora são registradas automaticamente"></textarea></label><div><button class="btn pri sm" id="comAdd">Adicionar comentário</button></div>`:""}<div class="err" id="comErr"></div>`});
+  S.openCom=id;
+  $("#comAdd")?.addEventListener("click",async e=>{const b=e.currentTarget,tx=$("#comTx").value.trim();if(!tx){$("#comErr").textContent="Escreva o comentário.";return}
+    b.disabled=true;try{const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:Date.now(),por:S.me.id||""});audit("Correções","Comentário",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,null,{texto:tx});$("#comTx").value="";$("#comErr").textContent="";}
+    catch(er){$("#comErr").textContent="Erro: "+(er?.message||er)}b.disabled=false;$("#comTx").focus()});
+}
+function corrList(comp,cod){const cs=corrDe(comp,cod),m=munOf(cod);
+  modal({wide:true,title:`Correções · ${m?.municipio||cod} · ${comp}`,ok:"Fechar",cancel:null,body:`<table class="g"><thead><tr><th>UC/CC</th><th class="num">Valor atual</th><th class="num">Valor corrigido</th><th class="num">Diferença</th><th>Registrado em</th><th class="num">Coment.</th><th></th></tr></thead><tbody>
+   ${cs.map(c=>`<tr><td>${esc(c.uc)}</td><td class="num">${fm(c.valorAtual)}</td><td class="num">${fmo(c.valorCorrigido)}</td><td class="num">${fmo(difC(c))}</td><td>${dt(c.criadoEm)}</td><td class="num">${comDe(c.id).length}</td>
+   <td><button class="lnk" data-goco="${esc(c.id)}">Abrir em Correções</button></td></tr>`).join("")}</tbody></table>`});
+  $("#modalRoot").querySelectorAll("[data-goco]").forEach(b=>b.addEventListener("click",()=>{S.ui.co.focus=b.dataset.goco;S.ui.co.comp="";S.ui.co.q="";$("#modalRoot").innerHTML="";
+    if(location.hash==="#correcoes")render();else location.hash="correcoes";}));
+}
+function corrExport(){return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","UC/CC","VALOR ATUAL","VALOR CORRIGIDO","DIFERENCA","REGISTRADO EM","COMENTARIOS"],
+  rows:corrRows().map(c=>[String(c.comp),c.cod,c.municipio,c.uc,c.valorAtual,c.valorCorrigido??"",difC(c)??"",dt(c.criadoEm),comDe(c.id).map(k=>`[${dt(k.em)}] ${k.texto}`).join(" | ")])}}
+
+/* ============ ABA CRÉDITOS/DÉBITOS ============ */
+const TIPOS_L=["CRÉDITO","DÉBITO"];
+function lancRows(){const f=S.ui.cd,q=norm(f.q);
+  return S.lanc.filter(l=>(!f.comp||String(l.comp)===f.comp)&&(!f.tipo||l.tipo===f.tipo)&&(!q||norm([l.municipio,l.cod,l.motivo].join(" ")).includes(q)))
+    .sort((a,b)=>String(b.comp).localeCompare(String(a.comp))||a.municipio.localeCompare(b.municipio,"pt")||b.criadoEm-a.criadoEm)}
+function viewLanc(){
+  if(!S.loaded.lanc)return`<div class="empty">Carregando lançamentos…</div>`;
+  const f=S.ui.cd,rows=lancRows(),ed=can("editar")&&!!S.db;
+  resolveNames(rows.flatMap(r=>[r.criadoPor,r.atualizadoPor]).filter(Boolean));
+  const tot=t=>rows.filter(r=>r.tipo===t).reduce((s,r)=>s+(r.valor||0),0);
+  let h=`<div class="bar">
+   <label>Competência<select id="cdComp">${opts(uniq(S.lanc.map(l=>String(l.comp))).reverse(),f.comp,"Todas")}</select></label>
+   <label>Tipo<select id="cdTipo">${opts(TIPOS_L,f.tipo)}</select></label>
+   <label>Busca<input type="text" id="cdQ" value="${esc(f.q)}" placeholder="Município, motivo…"></label>
+   <span class="sp"></span>${ed?`<button class="btn pri" id="cdNew">Novo lançamento</button>`:""}<button class="btn" data-print="cd">🖨 Imprimir</button>${S.dl?`<button class="btn" id="cdXls">Exportar XLSX</button>`:""}</div>
+  <div class="kpis"><div class="kpi"><span>Lançamentos</span><b>${rows.length}</b></div><div class="kpi"><span>Débitos</span><b>${fm(tot("DÉBITO"))}</b></div>
+   <div class="kpi"><span>Créditos</span><b>${fm(tot("CRÉDITO"))}</b></div><div class="kpi"><span>Débitos − créditos</span><b class="${tot("DÉBITO")-tot("CRÉDITO")<0?"neg":""}">${fm(tot("DÉBITO")-tot("CRÉDITO"))}</b></div></div>
+  <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th>Tipo</th><th class="num">Valor</th><th>Motivo</th><th>Registrado em</th><th>Última edição</th><th></th></tr></thead><tbody>`;
+  h+=rows.map(l=>`<tr id="cd_${esc(l.id)}"${f.focus===l.id?' class="focus"':""}><td>${esc(l.comp)}</td><td>${esc(l.municipio)}</td>
+    <td><span class="badge ${l.tipo==="CRÉDITO"?"ok":"bad"}">${esc(l.tipo)}</span></td><td class="num">${fm(l.valor)}</td><td style="white-space:normal;min-width:220px">${esc(l.motivo)}</td>
+    <td>${dt(l.criadoEm)} <span class="sub">${esc(nameOf(l.criadoPor))}</span></td><td>${l.atualizadoEm?`${dt(l.atualizadoEm)} <span class="sub">${esc(nameOf(l.atualizadoPor))}</span>`:'<span class="sub">—</span>'}</td>
+    <td style="text-align:right">${ed?`<button class="btn sm" data-cdedit="${esc(l.id)}">Editar</button> <button class="btn sm danger" data-cddel="${esc(l.id)}">Excluir</button>`:""}</td></tr>`).join("")||`<tr><td colspan="8" class="empty">Nenhum lançamento.</td></tr>`;
+  return h+`</tbody></table></div></div>`;
+}
+function lancForm(l){
+  const isNew=!l;l=l||{comp:S.ui.cd.comp||String(S.ui.pr.comp||nowComp()),tipo:S.ui.cd.tipo||"DÉBITO"};
+  const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===l.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
+  modal({wide:true,title:isNew?"Novo crédito/débito":"Editar crédito/débito",body:`
+   <div class="row"><label>Competência (AAAACC)<input type="text" id="lComp" value="${esc(l.comp||"")}" placeholder="202610"></label>
+   <label>Município<select id="lMun"><option value="">Selecione…</option>${munOpts}</select></label></div>
+   <div class="row"><label>Tipo<select id="lTipo">${TIPOS_L.map(t=>`<option${t===l.tipo?" selected":""}>${t}</option>`).join("")}</select></label>
+   <label>Valor (R$)<input type="text" id="lVal" value="${l.valor!=null?esc(N2.format(l.valor)):""}" placeholder="0,00"></label></div>
+   <label>Motivo<textarea id="lMot" rows="3">${esc(l.motivo||"")}</textarea></label>
+   ${isNew?`<div class="sub">A data, a hora e o usuário são registrados automaticamente.</div>`:`<div class="sub">Registrado em ${dt(l.criadoEm)} por ${esc(nameOf(l.criadoPor))}</div>`}
+   <div class="err" id="lErr"></div>`,ok:"Salvar",onOk:async()=>{
+    const e=t=>{$("#lErr").textContent=t;return false};
+    const comp=$("#lComp").value.replace(/\D/g,""),m=munOf($("#lMun").value),valor=Math.abs(parseBR($("#lVal").value)),motivo=$("#lMot").value.trim();
+    if(!compOk(comp))return e("Competência deve ser AAAACC (ex.: 202610).");if(!m)return e("Selecione o município.");
+    if(!(valor>0))return e("Informe um valor maior que zero.");if(motivo.length<3)return e("Informe o motivo.");
+    const id=l.id||uid(),now=Date.now();
+    const doc={...l,id,comp,cod:m.cod,municipio:m.municipio,tipo:$("#lTipo").value,valor,motivo};
+    if(isNew){doc.criadoEm=now;doc.criadoPor=S.me.id||""}else{doc.atualizadoEm=now;doc.atualizadoPor=S.me.id||""}
+    await S.db.doc("lancamentos/"+id).set(doc);auditChange("Créditos/Débitos",isNew?"Inclusão":"Edição",`${doc.municipio} · ${doc.comp} · ${doc.tipo}`,isNew?null:l,doc);toast("Lançamento salvo");
+  }});
+}
+function lancDel(id){const l=S.lanc.find(x=>x.id===id);if(!l)return;
+  modal({title:"Excluir lançamento",body:`Excluir o ${esc(l.tipo.toLowerCase())} de <b>${fm(l.valor)}</b> de <b>${esc(l.municipio)}</b> (${esc(l.comp)})?<div class="sub">Motivo: ${esc(l.motivo)}</div>`,ok:"Excluir",danger:true,
+    onOk:async()=>{await S.db.doc("lancamentos/"+id).delete();audit("Créditos/Débitos","Exclusão",`${l.municipio} · ${l.comp} · ${l.tipo}`,pick(l,["comp","municipio","tipo","valor","motivo"]),null);if(S.ui.cd.focus===id)S.ui.cd.focus=null;toast("Lançamento excluído")}})}
+function lancList(comp,cod,tipo){const ls=lancDe(comp,cod,tipo),m=munOf(cod);resolveNames(ls.map(l=>l.criadoPor));
+  modal({wide:true,title:`${tipo==="CRÉDITO"?"Créditos":"Débitos"} · ${m?.municipio||cod} · ${comp}`,ok:"Fechar",cancel:null,body:`<table class="g"><thead><tr><th class="num">Valor</th><th>Motivo</th><th>Registrado em</th><th></th></tr></thead><tbody>
+   ${ls.map(l=>`<tr><td class="num">${fm(l.valor)}</td><td style="white-space:normal">${esc(l.motivo)}</td><td>${dt(l.criadoEm)} <span class="sub">${esc(nameOf(l.criadoPor))}</span></td>
+   <td><button class="lnk" data-gocd="${esc(l.id)}">Abrir em Créditos/Débitos</button></td></tr>`).join("")}</tbody>
+   <tfoot><tr><td class="num">${fm(ls.reduce((s,l)=>s+(l.valor||0),0))}</td><td colspan="3">${ls.length} lançamento(s)</td></tr></tfoot></table>`});
+  $("#modalRoot").querySelectorAll("[data-gocd]").forEach(b=>b.addEventListener("click",()=>{Object.assign(S.ui.cd,{focus:b.dataset.gocd,comp:"",tipo:"",q:""});$("#modalRoot").innerHTML="";
+    if(location.hash==="#creditos-debitos")render();else location.hash="creditos-debitos";}));
+}
+function lancExport(){return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","TIPO","VALOR","MOTIVO","REGISTRADO EM"],
+  rows:lancRows().map(l=>[String(l.comp),l.cod,l.municipio,l.tipo,l.valor,l.motivo,dt(l.criadoEm)])}}
+
+/* ============ AUDITAGEM ============ */
+const AUD_SKIP=new Set(["id","em","por","criadoEm","criadoPor","atualizadoEm","atualizadoPor","encEm","encPor","encPerfil","origem","cod","corrId"]);
+const AUD_LAB={faturas:"Total faturas",debitos:"Outros débitos",creditos:"Outros créditos",obs:"Obs.",valor:"Valor",valorAtual:"Valor atual",valorCorrigido:"Valor corrigido",motivo:"Motivo",tipo:"Tipo",comp:"Competência",
+  municipio:"Município",uc:"UC/CC",status:"Situação",encMotivo:"Motivo do encerramento",entrada:"Entrada",parcelas:"Parcelas",ini:"Início",fim:"Fim",termo:"Termo",part:"Participação",perfil:"Perfil",texto:"Comentário",
+  linhas:"Linhas",valorTotalIp:"Valor total IP",saldo:"Saldo",arquivo:"Arquivo",municipios:"Municípios",colunas:"Colunas"};
+const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o?.[k]!==undefined).map(k=>[k,o[k]]));
+const ipResumo=d=>({linhas:d.rows?.length||0,valorTotalIp:Math.round((d.rows||[]).reduce((s,r)=>s+(r.valorTotalIp||0),0)*100)/100,saldo:Math.round((d.rows||[]).reduce((s,r)=>s+(r.saldo||0),0)*100)/100,arquivo:d.arquivo||""});
+function uaShort(){const u=navigator.userAgent||"";const b=/Edg\//.test(u)?"Edge":/OPR\//.test(u)?"Opera":/Chrome\//.test(u)?"Chrome":/Firefox\//.test(u)?"Firefox":/Safari\//.test(u)?"Safari":"Navegador";
+  const o=/Windows/.test(u)?"Windows":/Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iOS":/Mac OS X/.test(u)?"macOS":/Linux/.test(u)?"Linux":"";return b+(o?" · "+o:"")}
+function clip(o){if(o==null)return null;const j=JSON.stringify(o);if(j.length<=4000)return o;return{resumo:j.slice(0,3900)+"…"}}
+/* eventos agrupados por usuário/sessão: auditoria/<uid>/ev/<dia>-<sessão>-<parte> (cada pessoa só grava no próprio ramo) */
+const AUDB={buf:[],part:1,day:null,timer:null,chain:Promise.resolve(),marked:false};
+function audKey(){return`${AUDB.day}-${S.sessId}-${AUDB.part}`}
+function audFlush(){clearTimeout(AUDB.timer);AUDB.timer=null;if(!S.db||!S.me.id||!AUDB.buf.length)return AUDB.chain;
+  const u=S.me.id,key=audKey(),events=AUDB.buf.slice(),day=AUDB.day,part=AUDB.part;
+  AUDB.chain=AUDB.chain.then(async()=>{
+    if(!AUDB.marked){AUDB.marked=true;await S.db.doc("auditoria/"+u).set({uid:u,ultimo:Date.now()}).catch(()=>{AUDB.marked=false})}
+    await S.db.doc(`auditoria/${u}/ev/${key}`).set({uid:u,sess:S.sessId,day,part,events}).catch(()=>{});
+  });return AUDB.chain}
+function audWrite(rec){if(!S.db||!S.me.id)return;
+  const ev={id:uid(),uid:S.me.id,perfil:S.me.perfil,em:Date.now(),sess:S.sessId,disp:uaShort(),...rec};
+  const day=new Date().toISOString().slice(0,10).replace(/-/g,"");
+  if(AUDB.day&&AUDB.day!==day){audFlush();AUDB.buf=[];AUDB.part=1}AUDB.day=day;
+  if(JSON.stringify(AUDB.buf).length+JSON.stringify(ev).length>180000){audFlush();AUDB.part++;AUDB.buf=[]}
+  AUDB.buf.push(ev);
+  if(rec.evento==="Saída do sistema")audFlush();else if(!AUDB.timer)AUDB.timer=setTimeout(audFlush,1200)}
+function audit(aba,acao,ref,antigo,novo,alvo){audWrite({tipo:"dados",aba,acao,ref:ref||"",antigo:clip(antigo),novo:clip(novo),alvo:alvo||""})}
+function auditSess(evento,detalhe){audWrite({tipo:"sessao",evento,detalhe:detalhe||""})}
+function auDiff(a,b){a=a||{};b=b||{};const o={},n={};new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>{if(AUD_SKIP.has(k))return;const x=a[k],y=b[k];
+  if(JSON.stringify(x??null)!==JSON.stringify(y??null)){if(x!==undefined&&x!=="")o[k]=x;if(y!==undefined&&y!=="")n[k]=y}});return[o,n]}
+function auditChange(aba,acao,ref,a,b){const [o,n]=auDiff(a,b);if(!Object.keys(o).length&&!Object.keys(n).length)return;audit(aba,acao,ref,a==null?null:o,b==null?null:n)}
+const MONEYK=/^(faturas|debitos|creditos|valor|valorAtual|valorCorrigido|entrada|valorTotalIp|saldo)$/;
+function audTxt(o){if(o==null)return"";if(typeof o!=="object")return String(o);return Object.entries(o).map(([k,v])=>`${AUD_LAB[k]||k}: ${typeof v==="number"&&MONEYK.test(k)?fm(v):v==null?"—":v}`).join("; ")}
+function audRows(){const f=S.ui.au,q=norm(f.q),de=f.de?new Date(f.de+"T00:00:00").getTime():0,ate=f.ate?new Date(f.ate+"T23:59:59.999").getTime():Infinity;
+  return S.aud.filter(a=>(a.tipo||"dados")===f.sub&&a.em>=de&&a.em<=ate&&(!f.user||a.uid===f.user)&&(!f.aba||a.aba===f.aba)&&(!f.acao||(f.sub==="sessao"?a.evento:a.acao)===f.acao)
+    &&(!q||norm([a.ref,a.detalhe,a.evento,a.acao,a.aba,audTxt(a.antigo),audTxt(a.novo),nameOf(a.uid),nameOf(a.alvo)].join(" ")).includes(q)))}
+function viewAud(){
+  if(!can("admin"))return`<div class="card empty">Acesso restrito ao perfil Administrador.</div>`;
+  if(!S.db)return`<div class="card empty">Armazenamento indisponível.</div>`;
+  if(!S.audLoaded)return`<div class="empty">Carregando auditagem…</div>`;
+  if(S.audErr&&!S.aud.length)return`<div class="card empty">Não foi possível ler a auditagem: ${esc(S.audErr)}<br><span class="sub">A leitura exige que o administrador também seja Editor (ou dono) do artefato.</span></div>`;
+  const f=S.ui.au,ses=f.sub==="sessao",base=S.aud.filter(a=>(a.tipo||"dados")===f.sub),rows=audRows();
+  resolveNames([...new Set(S.aud.flatMap(a=>[a.uid,a.alvo]).filter(Boolean))]);
+  const users=[...new Set(base.map(a=>a.uid).filter(Boolean))].sort((a,b)=>nameOf(a).localeCompare(nameOf(b),"pt"));
+  const PG=200,pr=rows.slice(0,PG);
+  let h=`<nav class="subtabs"><button class="${ses?"on":""}" data-ausub="sessao">Sessões de usuários</button><button class="${!ses?"on":""}" data-ausub="dados">Alterações de dados</button></nav>
+  <div class="bar">
+   <label>De<input type="date" id="auDe" value="${esc(f.de)}"></label><label>Até<input type="date" id="auAte" value="${esc(f.ate)}"></label>
+   <label>Usuário<select id="auUser"><option value="">Todos</option>${users.map(u=>`<option value="${esc(u)}"${u===f.user?" selected":""}>${esc(nameOf(u))}</option>`).join("")}</select></label>
+   ${ses?"":`<label>Aba<select id="auAba">${opts(uniq(base.map(a=>a.aba)),f.aba,"Todas")}</select></label>`}
+   <label>${ses?"Evento":"Ação"}<select id="auAcao">${opts(uniq(base.map(a=>ses?a.evento:a.acao)),f.acao,"Todas")}</select></label>
+   <label>Busca<input type="text" id="auQ" value="${esc(f.q)}" placeholder="Registro, valor, usuário…"></label>
+   <button class="btn" id="auClr">Limpar</button><span class="sp"></span>
+   <button class="btn" data-print="au">🖨 Imprimir</button>${S.dl?`<button class="btn" id="auXls">Exportar XLSX</button>`:""}</div>
+  ${ses?`<div class="sub" style="margin-bottom:8px">Registra abertura e saída do sistema, erros e trocas da senha de confirmação. O endereço IP não é visível para esta página; é registrado o navegador/dispositivo e um código de sessão.</div>`:""}`;
+  if(ses){
+    h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Data/hora</th><th>Usuário</th><th>Perfil</th><th>Evento</th><th>Detalhe</th><th>Navegador/dispositivo</th><th>Sessão</th></tr></thead><tbody>
+    ${pr.map(a=>`<tr><td>${esc(dt(a.em))}</td><td>${esc(nameOf(a.uid))}</td><td>${esc(PERFIS[a.perfil]||"")}</td><td><span class="badge ${/Erro/.test(a.evento)?"bad":/Saída/.test(a.evento)?"mut":/Acesso/.test(a.evento)?"ok":""}">${esc(a.evento)}</span></td>
+      <td style="white-space:normal">${esc(a.detalhe)}</td><td>${esc(a.disp)}</td><td class="sub">${esc(a.sess)}</td></tr>`).join("")||`<tr><td colspan="7" class="empty">Nenhum registro.</td></tr>`}`;
+  } else {
+    h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Data/hora</th><th>Usuário</th><th>Aba</th><th>Ação</th><th>Registro</th><th>Valor antigo</th><th>Valor novo</th></tr></thead><tbody>
+    ${pr.map(a=>`<tr><td>${esc(dt(a.em))}</td><td>${esc(nameOf(a.uid))}</td><td>${esc(a.aba)}</td><td>${esc(a.acao)}</td><td style="white-space:normal;min-width:180px">${esc(a.ref)}${a.alvo?` <b>${esc(nameOf(a.alvo))}</b>`:""}</td>
+      <td style="white-space:normal;min-width:200px" class="neg">${esc(audTxt(a.antigo))}</td><td style="white-space:normal;min-width:200px" class="pos">${esc(audTxt(a.novo))}</td></tr>`).join("")||`<tr><td colspan="7" class="empty">Nenhum registro.</td></tr>`}`;
+  }
+  h+=`</tbody></table></div><div class="pager">${rows.length} registro(s)${rows.length>PG?` · exibindo os ${PG} mais recentes (exporte ou imprima para ver todos)`:""}</div></div>`;
+  return h;
+}
+function audExport(){const ses=S.ui.au.sub==="sessao",rows=audRows();
+  return ses?{cols:["DATA/HORA","USUARIO","PERFIL","EVENTO","DETALHE","NAVEGADOR/DISPOSITIVO","SESSAO"],rows:rows.map(a=>[dt(a.em),nameOf(a.uid),PERFIS[a.perfil]||"",a.evento,a.detalhe,a.disp,a.sess])}
+    :{cols:["DATA/HORA","USUARIO","ABA","ACAO","REGISTRO","VALOR ANTIGO","VALOR NOVO"],rows:rows.map(a=>[dt(a.em),nameOf(a.uid),a.aba,a.acao,(a.ref||"")+(a.alvo?" "+nameOf(a.alvo):""),audTxt(a.antigo),audTxt(a.novo)])}}
+
+/* ============ IMPRESSÃO (PDF) ============ */
+async function savePrintCfg(k,cols){const old=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k]:printCols(k);S.printCfg={...S.printCfg,[k]:cols};render();
+  try{await S.db.doc("config/impressao").set({...S.printCfg,em:Date.now()});auditChange("Configurações","Colunas de impressão",PRINT_CFG_KEYS[k],{colunas:old.join(", ")},{colunas:cols.join(", ")})}catch(e){toast("Erro ao salvar: "+(e?.message||e))}}
+const PRINT={
+  ip:{t:()=>"IP"+(S.ui.ip.comp?" · competência "+S.ui.ip.comp:" · todas as competências"),ui:"ip",reset:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:""},data:()=>ipExportData(),fn:"IP"},
+  pr:{t:()=>"PP · competência "+S.ui.pr.comp,ui:"pr",reset:{q:"",reg:"",cigip:"",only:false},data:()=>predExportData(),fn:"PP",note:"A competência selecionada é mantida."},
+  pa:{t:()=>"Parcelamentos",ui:"pa",reset:{tipo:"",st:"",q:""},data:()=>parcExport(),fn:"PARCELAMENTOS"},
+  co:{t:()=>"Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
+  cd:{t:()=>"Créditos/Débitos",ui:"cd",reset:{comp:"",tipo:"",q:""},data:()=>lancExport(),fn:"CREDITOS_DEBITOS"},
+  au:{t:()=>"Auditagem · "+(S.ui.au.sub==="sessao"?"sessões":"dados"),ui:"au",reset:{de:"",ate:"",user:"",aba:"",acao:"",q:""},data:()=>audExport(),fn:"AUDITAGEM"}};
+const PRINT_CFG_KEYS={ip:"IP",pr:"PP"};
+const printCols=k=>PRINT[k].data().cols;
+function applyPrintCols(k,d){const sel=S.printCfg[k];if(!Array.isArray(sel)||!sel.length)return d;
+  const idx=d.cols.map((c,i)=>sel.includes(c)?i:-1).filter(i=>i>=0);if(!idx.length)return d;
+  return{...d,cols:idx.map(i=>d.cols[i]),rows:d.rows.map(r=>idx.map(i=>r[i]))}}
+function printData(k,all){const P=PRINT[k],u=S.ui[P.ui],bak={...u};if(all)Object.assign(u,P.reset);
+  try{return{title:P.t(),...P.data()}}finally{Object.assign(u,bak)}}
+function loadScript(src){return new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=()=>ko(new Error("Não foi possível carregar o gerador de PDF."));document.head.appendChild(e)})}
+async function ensurePdf(){if(!window.jspdf){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")}
+  if(!window.jspdf?.jsPDF?.API?.autoTable)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js")}
+const INT_COL=/^(QTD|PARCELAS$|CORREÇÕES$)/, RATE_COL=/^TAXA CIP$/, NOSUM=/^(TAXA CIP|PARCELAS|ENTRADA_)$/;
+function printDlg(k){
+  if(!S.dl)return toast("Impressão indisponível nesta visualização (precisa de download).");
+  const P=PRINT[k],nF=printData(k,false).rows.length,nA=printData(k,true).rows.length;
+  modal({title:"Imprimir — "+P.t(),body:`<label style="flex-direction:row;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="radio" name="prw" value="f" checked> Dados filtrados (${nF} linha${nF===1?"":"s"})</label>
+   <label style="flex-direction:row;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="radio" name="prw" value="a"> Datagrid inteiro, sem filtros (${nA} linha${nA===1?"":"s"})</label>
+   ${P.note?`<div class="sub">${esc(P.note)}</div>`:""}
+   ${PRINT_CFG_KEYS[k]?`<div class="sub">Colunas: ${Array.isArray(S.printCfg[k])&&S.printCfg[k].length?`${S.printCfg[k].filter(c=>printCols(k).includes(c)).length} de ${printCols(k).length} (definidas em Configurações)`:`todas as ${printCols(k).length}`}.</div>`:""}
+   <div class="sub">Gera um PDF em paisagem, pronto para imprimir ou salvar.</div><div class="err" id="prErr"></div>`,ok:"Gerar PDF",onOk:async()=>{
+    const all=document.querySelector('input[name="prw"]:checked').value==="a";
+    try{await ensurePdf()}catch(e){$("#prErr").textContent=e.message;return false}
+    const d=applyPrintCols(k,printData(k,all));const blob=buildPdf(d,all);
+    await save(`${P.fn}_${all?"COMPLETO":"FILTRADO"}_${new Date().toISOString().slice(0,10)}.pdf`,blob);
+  }});
+}
+function buildPdf(d,all){
+  const {jsPDF}=window.jspdf,wide=d.cols.length>13;
+  const doc=new jsPDF({orientation:"landscape",unit:"pt",format:wide?"a3":"a4"});
+  const numCol=d.cols.map((c,i)=>d.rows.length>0&&d.rows.every(r=>typeof r[i]==="number"||r[i]===""||r[i]==null));
+  const fmtV=(v,i)=>{if(typeof v!=="number")return v??"";const h=d.cols[i];return INT_COL.test(h)?N0.format(v):RATE_COL.test(h)?N4.format(v):N2.format(v)};
+  const body=d.rows.map(r=>r.map(fmtV));
+  const foot=[d.cols.map((h,i)=>i===0?`Total (${d.rows.length})`:numCol[i]&&!NOSUM.test(h)?fmtV(d.rows.reduce((s,r)=>s+(Number(r[i])||0),0),i):"")];
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFontSize(14);doc.text("GFA · "+d.title,32,34);
+  doc.setFontSize(8.5);doc.setTextColor(110);
+  doc.text(`${all?"Datagrid completo (sem filtros)":"Dados filtrados"} · ${d.rows.length} linha(s) · emitido em ${new Date().toLocaleString("pt-BR")}${S.names[S.me.id]?" por "+S.names[S.me.id]:""}`,32,50);
+  doc.setTextColor(0);
+  const colStyles={};numCol.forEach((n,i)=>{if(n)colStyles[i]={halign:"right"}});
+  doc.autoTable({head:[d.cols],body,foot:d.rows.length?foot:undefined,startY:62,margin:{left:24,right:24,top:40,bottom:30},theme:"grid",
+    styles:{fontSize:wide?6.2:7.5,cellPadding:2.5,overflow:"linebreak",lineColor:[220,224,230],lineWidth:.4},
+    headStyles:{fillColor:[15,110,140],textColor:255,fontStyle:"bold",fontSize:wide?6:7},footStyles:{fillColor:[238,241,245],textColor:20,fontStyle:"bold"},
+    alternateRowStyles:{fillColor:[248,250,252]},columnStyles:colStyles,showFoot:"lastPage",
+    didDrawPage:()=>{const p=doc.internal.getNumberOfPages();doc.setFontSize(7.5);doc.setTextColor(130);doc.text(`Página ${p}`,W-70,doc.internal.pageSize.getHeight()-14);doc.setTextColor(0)}});
+  return new Blob([doc.output("arraybuffer")]);
+}
+
+/* ============ ABA CONFIGURAÇÕES ============ */
+function viewConfig(){
+  const adm=can("admin")&&!!S.db;
+  const ids=Object.keys(S.perfis);resolveNames(ids);
+  const sub=S.ui.cfg||"acesso";
+  const tabs=[["acesso","Acesso e perfis"],["impressao","Impressão"],["municipios","Municípios"]];
+  let h=`<nav class="subtabs">${tabs.map(([k,l])=>`<button class="${k===sub?"on":""}" data-cfg="${k}">${l}</button>`).join("")}</nav>`;
+  if(sub==="acesso")h+=`<div style="max-width:820px">
+   <div class="sec-title"><h2>Meu acesso</h2></div>
+   <div class="card pad">Perfil: <span class="badge">${PERFIS[S.me.perfil]}</span>${S.me.owner?' <span class="sub">(dono do artefato)</span>':""}
+   <ul class="tight sub" style="margin-top:8px">
+    <li>Consulta: visualiza e exporta.</li><li>Operador: + importa planilhas, edita valores de prédios e cadastra parcelamentos.</li>
+    <li>Gestor: + encerra parcelamentos (com senha e motivo).</li><li>Administrador: + municípios, perfis, exclusão de competências e redefinição de senhas.</li></ul>
+    ${S.db&&S.me.id?`<button class="btn sm" id="myPw">Definir / alterar minha senha de confirmação</button>`:""}</div>
+   <div class="sec-title"><h2>Perfis de usuários</h2></div>
+   <div class="card">${adm?`<div class="pad" style="display:flex;gap:8px;align-items:center;position:relative"><input type="text" id="uSearch" placeholder="Buscar pessoa por nome…" style="flex:1"><div id="uHits"></div></div>`:""}
+   <table class="g"><thead><tr><th>Usuário</th><th>Perfil</th><th></th></tr></thead><tbody>
+   ${ids.map(i=>`<tr><td>${esc(nameOf(i))}${i===S.me.id?' <span class="sub">(você)</span>':""}</td><td>${adm?`<select data-perf="${esc(i)}">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${S.perfis[i]===k?" selected":""}>${v}</option>`).join("")}</select>`:esc(PERFIS[S.perfis[i]]||"")}</td>
+     <td style="text-align:right">${adm?`<button class="btn sm" data-rpw="${esc(i)}">Redefinir senha</button> <button class="btn sm danger" data-rmperf="${esc(i)}">Remover</button>`:""}</td></tr>`).join("")||`<tr><td colspan="3" class="sub" style="padding:12px">Nenhum perfil atribuído. Sem perfil, quem pode editar o artefato é Operador; quem só visualiza é Consulta; o dono é sempre Administrador.</td></tr>`}
+   </tbody></table></div></div>`;
+  else if(sub==="impressao")h+=`<div style="max-width:1100px">
+   <div class="sec-title"><h2>Colunas para impressão</h2><span class="sub">${adm?"vale para todos os usuários":"definidas pelo administrador"}</span></div>
+   <div class="card pad" style="display:flex;flex-direction:column;gap:14px">${Object.entries(PRINT_CFG_KEYS).map(([k,lab])=>{const cols=printCols(k),sel=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k]:cols;
+     return`<div><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>${lab}</b><span class="sub">${cols.filter(c=>sel.includes(c)).length} de ${cols.length}</span><span style="flex:1"></span>
+     ${adm?`<button class="btn sm" data-pcall="${k}">Todas</button><button class="btn sm" data-pcnone="${k}">Nenhuma</button>`:""}</div>
+     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px">${cols.map(c=>`<label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" data-pc="${k}" value="${esc(c)}"${sel.includes(c)?" checked":""}${adm?"":" disabled"}> ${esc(c)}</label>`).join("")}</div></div>`}).join("")}</div>
+</div></div>`;
+  else h+=`<div style="max-width:900px"><div class="sec-title"><h2>Municípios</h2><span class="sub">${S.mun.length} cadastrados · COD_PARC = PARCEIRO NEGOCIO</span><span class="sp" style="flex:1"></span>${adm?`<button class="btn sm" id="munImp">Importar lista (CSV/XLSX)</button>`:""}</div>
+   <div class="card"><div class="gridwrap" style="max-height:60vh"><table class="g"><thead><tr><th>COD_PARC</th><th>Município</th><th>Ativo</th><th>Região</th><th>Enc. contas</th></tr></thead><tbody>
+   ${S.mun.map(m=>`<tr><td>${esc(m.cod)}</td><td>${esc(m.municipio)}</td><td>${m.cigip==="SIM"?'<span class="badge ok">SIM</span>':'<span class="badge mut">NÃO</span>'}</td><td>${esc(m.reg)}</td><td>${esc(m.enc)}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Lista vazia.</td></tr>`}
+   </tbody></table></div></div><input type="file" id="munFile" accept=".xlsx,.xls,.csv" hidden></div>`;
+  return h;
+}
+async function importMun(file){
+  let sheets;try{sheets=await readTable(file)}catch(e){return modalMsg("Erro",esc(e.message||e))}
+  const hd=findHeader(sheets,["COD_PARC","MUNICIPIO"]);
+  if(!hd)return modalMsg("Planilha fora do padrão","Esperado: COD_PARC, MUNICIPIO, ATIVO (ou CIGIP), REG_EQTAL, ENC_CONTAS (a coluna CHECK é ignorada).");
+  const ix=n=>hd.hdr.indexOf(n);const items=[];
+  hd.sheet.rows.slice(hd.idx+1).forEach(r=>{const cod=codKey(r[ix("COD_PARC")]),mu=String(r[ix("MUNICIPIO")]??"").trim();if(!cod||!mu)return;
+    items.push({cod,municipio:norm(mu),cigip:(ix("ATIVO")>=0||ix("CIGIP")>=0)?(norm(r[ix("ATIVO")>=0?ix("ATIVO"):ix("CIGIP")])==="SIM"?"SIM":"NÃO"):"SIM",reg:ix("REG_EQTAL")>=0?norm(r[ix("REG_EQTAL")]):"",enc:ix("ENC_CONTAS")>=0?norm(r[ix("ENC_CONTAS")]):""})});
+  if(!items.length)return modalMsg("Nada para importar","Nenhuma linha válida.");
+  modal({title:"Substituir lista de municípios",body:`${items.length} municípios encontrados. A lista atual (${S.mun.length}) será substituída.`,ok:"Substituir",onOk:async()=>{const n0=S.mun.length;await S.db.doc("config/municipios").set({items,em:Date.now()});audit("Configurações","Substituição da lista de municípios","Municípios",{municipios:n0},{municipios:items.length,arquivo:file.name});toast("Lista atualizada")}});
+}
+async function setMyPw(){
+  const sen=await getSenha();
+  modal({title:"Senha de confirmação",body:`<div class="sub">Usada para confirmar encerramentos. É guardada apenas como hash.</div>
+   ${sen?`<label>Senha atual<input type="password" id="mOld"></label>`:""}
+   <div class="row"><label>Nova senha (mín. 6)<input type="password" id="mNew"></label><label>Confirmar<input type="password" id="mNew2"></label></div><div class="err" id="mErr"></div>`,ok:"Salvar",onOk:async()=>{
+    const e=t=>{$("#mErr").textContent=t;return false};
+    if(sen&&await pbkdf2($("#mOld").value,sen.salt)!==sen.hash){auditSess("Erro de senha","Alteração da senha de confirmação");return e("Senha atual incorreta.");}
+    const n=$("#mNew").value;if(n.length<6)return e("Mínimo de 6 caracteres.");if(n!==$("#mNew2").value)return e("As senhas não conferem.");
+    const salt=newSalt();await S.db.doc("senhas/"+S.me.id).set({uid:S.me.id,salt,hash:await pbkdf2(n,salt),em:Date.now()});auditSess(sen?"Senha alterada":"Senha definida");toast("Senha salva");}});
+}
+
+/* ============ modal ============ */
+function modal({title,body,ok="OK",cancel="Cancelar",onOk,danger,wide,onClose}){
+  const root=$("#modalRoot");root.innerHTML=`<div class="ov"><div class="dlg${wide?" wide":""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="bd">${body}</div><div class="ft">${cancel?`<button class="btn" id="mCancel">${esc(cancel)}</button>`:""}<button class="btn ${danger?"danger":"pri"}" id="mOk">${esc(ok)}</button></div></div></div>`;
+  const close=()=>{root.innerHTML="";document.removeEventListener("keydown",onKey,true);S.openCom=null;onClose&&onClose()};
+  const onKey=e=>{if(!root.firstChild)return;if(e.key==="Escape"&&cancel!==null){e.preventDefault();close()}
+    if(e.key==="Tab"){const f=[...root.querySelectorAll("button:not([disabled]),input,select,textarea")];if(!f.length)return;const a=f[0],z=f[f.length-1];
+      if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}};
+  document.addEventListener("keydown",onKey,true);
+  $("#mCancel")?.addEventListener("click",close);
+  root.querySelector(".ov").addEventListener("click",e=>{if(e.target.classList.contains("ov")){const d=root.querySelector(".dlg");d.animate?.([{transform:"scale(1)"},{transform:"scale(1.015)"},{transform:"scale(1)"}],{duration:180})}});
+  const okb=$("#mOk");okb.addEventListener("click",async()=>{if(!onOk)return close();okb.disabled=true;okb.textContent="Aguarde…";
+    try{const r=await onOk();if(r===false){okb.disabled=false;okb.textContent=ok;return}close()}catch(e){okb.disabled=false;okb.textContent=ok;const er=root.querySelector(".err");const msg="Erro: "+(e?.message||e);if(er)er.textContent=msg;else toast(msg)}});
+  setTimeout(()=>root.querySelector(".bd input,.bd select,.bd textarea")?.focus(),30);
+}
+const modalMsg=(t,b)=>modal({title:t,body:b,ok:"Fechar",cancel:null});
+
+/* ============ eventos (delegação) ============ */
+const M=$("#main");
+M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
+  const map={fComp:"comp",fResp:"resp",fEnc:"enc",fAn:"an",fReg:"reg",fCig:"cigip"};
+  if(map[id]){f[map[id]]=t.value;f.page=0;render();return}
+  if(id==="prOpen"){if(t.value){S.ui.pr.comp=Number(t.value);S.ui.pr.userSet=true;subPredios();render()}}
+  else if(id==="prReg"){p.reg=t.value;render()}else if(id==="prCig"){p.cigip=t.value;render()}else if(id==="prOnly"){p.only=t.checked;render()}
+  else if(id==="prComp"){const v=t.value.replace(/\D/g,"");if(compOk(v)){p.comp=Number(v);p.userSet=true;subPredios();render()}else{toast("Competência deve ser AAAACC (ex.: 202610)");t.value=p.comp}}
+  else if(["auDe","auAte","auUser","auAba","auAcao"].includes(id)){S.ui.au[{auDe:"de",auAte:"ate",auUser:"user",auAba:"aba",auAcao:"acao"}[id]]=t.value;render()}
+  else if(id==="cdComp"){S.ui.cd.comp=t.value;S.ui.cd.focus=null;render()}
+  else if(id==="cdTipo"){S.ui.cd.tipo=t.value;S.ui.cd.focus=null;render()}
+  else if(id==="coComp"){S.ui.co.comp=t.value;S.ui.co.focus=null;render()}
+  else if(id==="paTipo"){S.ui.pa.tipo=t.value;render()}else if(id==="paSt"){S.ui.pa.st=t.value;render()}
+  else if(id==="ipFile"&&t.files[0]){importIP(t.files[0]);t.value=""}
+  else if(id==="prFile"&&t.files[0]){importPredios(t.files[0]);t.value=""}
+  else if(id==="munFile"&&t.files[0]){importMun(t.files[0]);t.value=""}
+  else if(t.dataset.pc){const k=t.dataset.pc,cols=printCols(k);const cur=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k].filter(c=>cols.includes(c)):cols.slice();
+    let nx=t.checked?[...new Set([...cur,t.value])]:cur.filter(c=>c!==t.value);nx=cols.filter(c=>nx.includes(c));
+    if(!nx.length){t.checked=true;toast("Mantenha ao menos uma coluna");return}savePrintCfg(k,nx)}
+  else if(t.dataset.perf){const u=t.dataset.perf,old=S.perfis[u];S.db.doc("perfis/"+u).set({uid:u,perfil:t.value,em:Date.now()}).then(()=>{audit("Configurações","Alteração de perfil","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:PERFIS[t.value]},u);toast("Perfil atualizado")},er=>toast("Erro: "+(er?.message||er)))}
+});
+M.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
+  else if(t.id==="uSearch")userSearch(t.value);
+  else if(t.classList.contains("cell"))t.classList.add("dirty");
+});
+M.addEventListener("focusout",e=>{const t=e.target;if(t.classList?.contains("cell")&&t.classList.contains("dirty"))savePredio(t.dataset.cod,t.dataset.f,t.value)});
+M.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("cell"))e.target.blur()});
+M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data-hit]");if(!t)return;const id=t.id;
+  if(t.tagName==="TH"&&t.dataset.k){const f=S.ui.ip;f.dir=f.sort===t.dataset.k?-f.dir:1;f.sort=t.dataset.k;render();return}
+  if(t.tagName==="TH"&&t.dataset.pk){const f=S.ui.pr;f.dir=f.sort===t.dataset.pk?-f.dir:1;f.sort=t.dataset.pk;render();return}
+  if(id==="fClr"){Object.assign(S.ui.ip,{resp:"",enc:"",an:"",reg:"",cigip:"",q:"",page:0});render()}
+  else if(id==="ipImp")$("#ipFile").click();else if(id==="prImp")$("#prFile").click();else if(id==="munImp")$("#munFile").click();
+  else if(id==="pgP"){S.ui.ip.page--;render()}else if(id==="pgN"){S.ui.ip.page++;render()}
+  else if(id==="ipCsv"){const d=ipExportData();save(`RELATORIO_IP_${S.ui.ip.comp||"TODAS"}.csv`,toCSV(d.cols,d.rows))}
+  else if(id==="ipXls"){const d=ipExportData();save(`RELATORIO_IP_${S.ui.ip.comp||"TODAS"}.xlsx`,xlsxBlob([["IP",d.cols,d.rows]]))}
+  else if(id==="prCsv"){const d=predExportData();save(`PP_${S.ui.pr.comp}.csv`,toCSV(d.cols,d.rows))}
+  else if(id==="prXls"){const d=predExportData();save(`PP_${S.ui.pr.comp}.xlsx`,xlsxBlob([["PREDIOS",d.cols,d.rows]]))}
+  else if(id==="paXls"){const d=parcExport();save("PARCELAMENTOS.xlsx",xlsxBlob([["PARCELAMENTOS",d.cols,d.rows]]))}
+  else if(t.dataset.print)printDlg(t.dataset.print);
+  else if(t.dataset.ausub){S.ui.au.sub=t.dataset.ausub;S.ui.au.aba="";S.ui.au.acao="";render()}
+  else if(id==="auClr"){Object.assign(S.ui.au,{de:"",ate:"",user:"",aba:"",acao:"",q:""});render()}
+  else if(id==="auXls"){const d=audExport();save(`AUDITAGEM_${S.ui.au.sub==="sessao"?"SESSOES":"DADOS"}.xlsx`,xlsxBlob([["AUDITAGEM",d.cols,d.rows]]))}
+  else if(t.dataset.cfg){S.ui.cfg=t.dataset.cfg;try{localStorage.setItem("gfa_cfg",t.dataset.cfg)}catch(er){}render()}
+  else if(t.dataset.pcall)savePrintCfg(t.dataset.pcall,printCols(t.dataset.pcall));
+  else if(t.dataset.pcnone){const k=t.dataset.pcnone;savePrintCfg(k,[printCols(k)[k==="ip"?3:2]]);toast("Deixei só a coluna de município; marque as que quiser")}
+  else if(id==="ipCopy"||id==="prCopy"){const d=id==="ipCopy"?ipExportData():predExportData();const txt=[d.cols,...d.rows.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):v))].map(r=>r.join("\t")).join("\n");
+    try{await navigator.clipboard.writeText(txt);toast("Tabela copiada — cole no Excel/Sheets")}catch(er){toast("Não foi possível copiar")}}
+  else if(id==="prNew")novaCompPP();
+  else if(id==="cPrev"||id==="cNext"){S.ui.pr.userSet=true;S.ui.pr.comp=addMonths(Number(S.ui.pr.comp),id==="cPrev"?-1:1);subPredios();render()}
+  else if(id==="paNew")parcForm();
+  else if(t.dataset.edit)parcForm(S.parc.find(p=>p.id===t.dataset.edit));
+  else if(t.dataset.enc)encerrar(t.dataset.enc);
+  else if(id==="myPw")setMyPw();
+  else if(t.dataset.corrlist){const [c,cod]=t.dataset.corrlist.split("|");corrList(c,cod)}
+  else if(id==="coNew")corrForm();
+  else if(id==="cdNew")lancForm();
+  else if(t.dataset.cdedit)lancForm(S.lanc.find(x=>x.id===t.dataset.cdedit));
+  else if(t.dataset.cddel)lancDel(t.dataset.cddel);
+  else if(t.dataset.lanclist){const [c,cod,tp]=t.dataset.lanclist.split("|");lancList(c,cod,tp)}
+  else if(id==="cdXls"){const d=lancExport();save("CREDITOS_DEBITOS.xlsx",xlsxBlob([["CREDITOS_DEBITOS",d.cols,d.rows]]))}
+  else if(t.dataset.coedit)corrForm(S.corr.find(x=>x.id===t.dataset.coedit));
+  else if(t.dataset.codel)corrDel(t.dataset.codel);
+  else if(t.dataset.cocom)corrComments(t.dataset.cocom);
+  else if(id==="coXls"){const d=corrExport();save("CORRECOES.xlsx",xlsxBlob([["CORRECOES",d.cols,d.rows]]))}
+  else if(id==="ipDel"){e.preventDefault();const c=S.ui.ip.comp,oldIp=S.ip[c];modal({title:"Excluir competência "+c,body:`Remove todas as ${S.ip[c]?.rows?.length||0} linhas de IP da competência <b>${esc(c)}</b>.`,ok:"Excluir",danger:true,onOk:async()=>{await S.db.doc("ip/"+c).delete();audit("IP","Exclusão de competência","Competência "+c,oldIp?ipResumo(oldIp):null,null);S.ui.ip.comp="";toast("Competência excluída")}})}
+  else if(t.dataset.rmperf){const u=t.dataset.rmperf;modal({title:"Remover perfil",body:`Remover o perfil atribuído a ${esc(nameOf(u))}? Ele volta ao perfil padrão.`,ok:"Remover",danger:true,onOk:async()=>{const old=S.perfis[u];await S.db.doc("perfis/"+u).delete();audit("Configurações","Remoção de perfil","Usuário",{perfil:PERFIS[old]||""},null,u)}})}
+  else if(t.dataset.rpw){const u=t.dataset.rpw;modal({title:"Redefinir senha",body:`Apaga a senha de confirmação de ${esc(nameOf(u))}. No próximo encerramento a pessoa definirá uma nova.`,ok:"Redefinir",danger:true,onOk:async()=>{await S.db.doc("senhas/"+u).delete();audit("Configurações","Redefinição de senha","Usuário",null,null,u);toast("Senha redefinida")}})}
+  else if(t.dataset.hit){const u=t.dataset.hit;const old=S.perfis[u];await S.db.doc("perfis/"+u).set({uid:u,perfil:"operador",em:Date.now()});audit("Configurações","Inclusão de perfil","Usuário",old?{perfil:PERFIS[old]}:null,{perfil:"Operador"},u);S.names[u]=t.dataset.name||S.names[u];$("#uSearch").value="";$("#uHits").innerHTML="";toast("Usuário adicionado como Operador")}
+});
+let usT=null;
+function userSearch(q){clearTimeout(usT);usT=setTimeout(async()=>{const box=$("#uHits");if(!box||!S.user)return;
+  try{const hits=await S.user.search(q);box.style.cssText="position:absolute;top:100%;left:14px;right:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;z-index:5;max-height:220px;overflow:auto";
+    box.innerHTML=(hits||[]).slice(0,10).map(h=>`<div data-hit="${esc(h.id)}" data-name="${esc(h.name||"")}" style="padding:7px 12px;cursor:pointer">${esc(h.name||"Sem nome")}${S.perfis[h.id]?` <span class="sub">(${esc(PERFIS[S.perfis[h.id]])})</span>`:""}</div>`).join("")||`<div class="sub" style="padding:8px 12px">Ninguém encontrado.</div>`;
+  }catch(e){box.textContent=""}},250)}
+
+init();
+</script>
+</body>
+</html>
