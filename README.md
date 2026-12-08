@@ -13,7 +13,7 @@ https://claude.ai/artifact/4eRTHsWZz4uGYKUwodC4dB
 | **IP** | Importa planilha XLSX/CSV do convênio (colunas COMPETENCIA … ANALISE), grid com filtros, totais, resumo por responsável, exportação e impressão. |
 | **PP** | Relatório por competência e município: total faturas (editável), corrigidos, parcelamentos de PRÉDIOS ativos, outros débitos/créditos e total. Botão *Nova competência*. |
 | **Parcelamentos** | Cadastro (modal) com entrada, parcelas, início/fim; encerramento restrito por perfil, com senha e motivo. |
-| **Correções** | Competência, município, UC/CC, valor atual, valor corrigido (opcional), comentários com data/hora. |
+| **PP Correções** | Competência, município, UC/CC, valor atual, valor corrigido (opcional), comentários com data/hora. |
 | **Créditos/Débitos** | Lançamentos por competência e município com tipo, valor e motivo. |
 | **Configurações** | Meu acesso · Usuários e perfis (admin) · colunas de impressão (IP e PP) · lista de municípios. |
 | **Auditagem** | Só Administrador: sessões (acesso, saída, erros de senha) e alterações de dados (valor antigo × novo). |

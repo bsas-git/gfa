@@ -11,6 +11,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1a2028;--ink:#e6ebf1;--muted:#93a1b2;--line:#2b333e;--accent:#4db3d1;--accent-soft:#16323c;--ok:#5cc98a;--ok-soft:#173a26;--bad:#f08178;--bad-soft:#3d1c1a;--warn:#f0c060;--warn-soft:#3a2e12;--row:#1e252e}}
 *{box-sizing:border-box}html,body{margin:0}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 button,input,select,textarea{font:inherit;color:inherit}
+:root{color-scheme:light}@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
 .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -35,8 +36,8 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
   <nav class="tabs" id="tabs">
     <a href="#ip" data-t="ip">IP</a>
     <a href="#predios" data-t="predios">PP</a>
+    <a href="#correcoes" data-t="correcoes">PP Correções</a>
     <a href="#parcelamentos" data-t="parcelamentos">Parcelamentos</a>
-    <a href="#correcoes" data-t="correcoes">Correções</a>
     <a href="#creditos-debitos" data-t="creditos-debitos">Créditos/Débitos</a>
     <a href="#config" data-t="config">Configurações</a>
     <a href="#auditagem" data-t="auditagem" id="tabAud" style="display:none">Auditagem</a>
@@ -50,7 +51,7 @@ main{padding:16px 20px 40px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
 .bar label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:3px;font-weight:550;text-transform:uppercase;letter-spacing:.3px}
 .bar .sp{flex:1}
-input[type=text],input[type=password],input[type=number],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-width:0}
+input:not([type]),input[type=text],input[type=password],input[type=number],input[type=search],input[type=date],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-width:0}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:550;white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
@@ -689,10 +690,15 @@ function viewCorr(){
 }
 function ucSugestao(comp,cod){const r=(S.ip[comp]?.rows||[]).find(x=>codKey(x.parceiro)===cod);return r?r.conta:""}
 function corrForm(c){
-  const isNew=!c;c=c||{comp:S.ui.co.comp||S.ui.ip.comp||String(nowComp())};
+  const isNew=!c;
+  const abertas=Object.keys(S.ppComps).map(String).sort().reverse();
+  if(isNew&&!abertas.length){modal({title:"Nova correção",body:`Nenhuma competência aberta em PP. Abra uma competência na aba <b>PP</b> (botão “Nova competência”) antes de registrar correções.`,ok:"OK",cancel:null});return}
+  const pick0=[S.ui.co.comp,S.ui.pr.comp].map(x=>x?String(x):"").find(x=>abertas.includes(x))||abertas[0];
+  c=c||{comp:pick0};
+  const compOpts=[...new Set([...abertas,...(isNew?[]:[String(c.comp)])])].sort().reverse().map(k=>`<option value="${esc(k)}"${String(c.comp)===k?" selected":""}>${esc(k)}${S.ppComps[k]?"":" (não aberta em PP)"}</option>`).join("");
   const munOpts=S.mun.map(m=>`<option value="${esc(m.cod)}"${m.cod===c.cod?" selected":""}>${esc(m.municipio)}</option>`).join("");
   modal({wide:true,title:isNew?"Nova correção":"Editar correção",body:`
-   <div class="row"><label>Competência (AAAACC)<input type="text" id="kComp" value="${esc(c.comp||"")}" placeholder="202609"></label>
+   <div class="row"><label>Competência <span class="sub">abertas em PP</span><select id="kComp">${compOpts}</select></label>
    <label>Município<select id="kMun"><option value="">Selecione…</option>${munOpts}</select></label></div>
    <div class="row"><label>UC/CC<input type="text" id="kUc" value="${esc(c.uc||"")}" placeholder="Unidade consumidora ou conta contrato"></label><span></span></div>
    <div class="row"><label>Valor atual (R$)<input type="text" id="kAt" value="${c.valorAtual!=null?esc(N2.format(c.valorAtual)):""}" placeholder="0,00"></label>
@@ -701,13 +707,14 @@ function corrForm(c){
    <div class="err" id="kErr"></div>`,ok:"Salvar",onOk:async()=>{
     const e=t=>{$("#kErr").textContent=t;return false};
     const comp=$("#kComp").value.replace(/\D/g,""),m=munOf($("#kMun").value),uc=$("#kUc").value.trim();
-    if(!compOk(comp))return e("Competência deve ser AAAACC (ex.: 202609).");if(!m)return e("Selecione o município.");if(!uc)return e("Informe a UC/CC.");
+    if(!compOk(comp))return e("Selecione a competência.");
+    if(!S.ppComps[comp]&&(isNew||comp!==String(c.comp)))return e(`A competência ${comp} não está aberta em PP. Abra-a na aba PP antes de registrar correções.`);if(!m)return e("Selecione o município.");if(!uc)return e("Informe a UC/CC.");
     if(!$("#kAt").value.trim())return e("Informe o valor atual.");
     const id=c.id||uid(),now=Date.now();
     const doc={...c,id,comp,cod:m.cod,municipio:m.municipio,uc,valorAtual:parseBR($("#kAt").value),valorCorrigido:$("#kCo").value.trim()?parseBR($("#kCo").value):null};
     if(isNew){doc.criadoEm=now;doc.criadoPor=S.me.id||""}else{doc.atualizadoEm=now;doc.atualizadoPor=S.me.id||""}
-    await S.db.doc("correcoes/"+id).set(doc);auditChange("Correções",isNew?"Inclusão":"Edição",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,isNew?null:c,doc);
-    const tx=isNew?$("#kCom").value.trim():"";if(tx){const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:now,por:S.me.id||""});audit("Correções","Comentário",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,null,{texto:tx})}
+    await S.db.doc("correcoes/"+id).set(doc);auditChange("PP Correções",isNew?"Inclusão":"Edição",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,isNew?null:c,doc);
+    const tx=isNew?$("#kCom").value.trim():"";if(tx){const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:now,por:S.me.id||""});audit("PP Correções","Comentário",`${doc.municipio} · ${doc.comp} · UC/CC ${doc.uc}`,null,{texto:tx})}
     toast("Correção salva");
   }});
   const fill=()=>{const u=$("#kUc");if(u&&!u.value){const s=ucSugestao($("#kComp").value.replace(/\D/g,""),$("#kMun").value);if(s)u.value=s}};
@@ -716,7 +723,7 @@ function corrForm(c){
 function corrDel(id){const c=S.corr.find(x=>x.id===id);if(!c)return;const nc=comDe(id).length;
   modal({title:"Excluir correção",body:`Excluir a correção de <b>${esc(c.municipio)}</b> (${esc(c.comp)}, UC/CC ${esc(c.uc)}): ${fm(c.valorAtual)} → ${fmo(c.valorCorrigido)}?${nc?` Os ${nc} comentário(s) também serão excluídos.`:""}`,ok:"Excluir",danger:true,onOk:async()=>{
     for(const k of comDe(id))await S.db.doc("comentarios/"+k.id).delete();
-    await S.db.doc("correcoes/"+id).delete();audit("Correções","Exclusão",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,pick(c,["comp","municipio","uc","valorAtual","valorCorrigido"]),null);if(S.ui.co.focus===id)S.ui.co.focus=null;toast("Correção excluída")}})}
+    await S.db.doc("correcoes/"+id).delete();audit("PP Correções","Exclusão",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,pick(c,["comp","municipio","uc","valorAtual","valorCorrigido"]),null);if(S.ui.co.focus===id)S.ui.co.focus=null;toast("Correção excluída")}})}
 function comListHTML(id){const cs=comDe(id);resolveNames(cs.map(c=>c.por));
   return cs.map(c=>`<div class="com"><span class="sub">${dt(c.em)} · ${esc(nameOf(c.por))}</span>${esc(c.texto).replace(/\n/g,"<br>")}</div>`).join("")||`<div class="sub">Nenhum comentário ainda.</div>`}
 function refreshComList(){const el=$("#comList");if(el&&S.openCom)el.innerHTML=comListHTML(S.openCom)}
@@ -726,13 +733,13 @@ function corrComments(id){const c=S.corr.find(x=>x.id===id);if(!c)return;const e
    ${ed?`<label>Novo comentário<textarea id="comTx" rows="3" placeholder="A data e a hora são registradas automaticamente"></textarea></label><div><button class="btn pri sm" id="comAdd">Adicionar comentário</button></div>`:""}<div class="err" id="comErr"></div>`});
   S.openCom=id;
   $("#comAdd")?.addEventListener("click",async e=>{const b=e.currentTarget,tx=$("#comTx").value.trim();if(!tx){$("#comErr").textContent="Escreva o comentário.";return}
-    b.disabled=true;try{const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:Date.now(),por:S.me.id||""});audit("Correções","Comentário",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,null,{texto:tx});$("#comTx").value="";$("#comErr").textContent="";}
+    b.disabled=true;try{const cid=uid();await S.db.doc("comentarios/"+cid).set({id:cid,corrId:id,texto:tx,em:Date.now(),por:S.me.id||""});audit("PP Correções","Comentário",`${c.municipio} · ${c.comp} · UC/CC ${c.uc}`,null,{texto:tx});$("#comTx").value="";$("#comErr").textContent="";}
     catch(er){$("#comErr").textContent="Erro: "+(er?.message||er)}b.disabled=false;$("#comTx").focus()});
 }
 function corrList(comp,cod){const cs=corrDe(comp,cod),m=munOf(cod);
   modal({wide:true,title:`Correções · ${m?.municipio||cod} · ${comp}`,ok:"Fechar",cancel:null,body:`<table class="g"><thead><tr><th>UC/CC</th><th class="num">Valor atual</th><th class="num">Valor corrigido</th><th class="num">Diferença</th><th>Registrado em</th><th class="num">Coment.</th><th></th></tr></thead><tbody>
    ${cs.map(c=>`<tr><td>${esc(c.uc)}</td><td class="num">${fm(c.valorAtual)}</td><td class="num">${fmo(c.valorCorrigido)}</td><td class="num">${fmo(difC(c))}</td><td>${dt(c.criadoEm)}</td><td class="num">${comDe(c.id).length}</td>
-   <td><button class="lnk" data-goco="${esc(c.id)}">Abrir em Correções</button></td></tr>`).join("")}</tbody></table>`});
+   <td><button class="lnk" data-goco="${esc(c.id)}">Abrir em PP Correções</button></td></tr>`).join("")}</tbody></table>`});
   $("#modalRoot").querySelectorAll("[data-goco]").forEach(b=>b.addEventListener("click",()=>{S.ui.co.focus=b.dataset.goco;S.ui.co.comp="";S.ui.co.q="";$("#modalRoot").innerHTML="";
     if(location.hash==="#correcoes")render();else location.hash="correcoes";}));
 }
@@ -876,7 +883,7 @@ const PRINT={
   ip:{t:()=>"IP"+(S.ui.ip.comp?" · competência "+S.ui.ip.comp:" · todas as competências"),ui:"ip",reset:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:""},data:()=>ipExportData(),fn:"IP"},
   pr:{t:()=>"PP · competência "+S.ui.pr.comp,ui:"pr",reset:{q:"",reg:"",cigip:"",only:false},data:()=>predExportData(),fn:"PP",note:"A competência selecionada é mantida."},
   pa:{t:()=>"Parcelamentos",ui:"pa",reset:{tipo:"",st:"",q:""},data:()=>parcExport(),fn:"PARCELAMENTOS"},
-  co:{t:()=>"Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
+  co:{t:()=>"PP Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
   cd:{t:()=>"Créditos/Débitos",ui:"cd",reset:{comp:"",tipo:"",q:""},data:()=>lancExport(),fn:"CREDITOS_DEBITOS"},
   au:{t:()=>"Auditagem · "+(S.ui.au.sub==="sessao"?"sessões":"dados"),ui:"au",reset:{de:"",ate:"",user:"",aba:"",acao:"",q:""},data:()=>audExport(),fn:"AUDITAGEM"}};
 const PRINT_CFG_KEYS={ip:"IP",pr:"PP"};
