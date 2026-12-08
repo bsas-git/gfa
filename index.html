@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="gfa-ambiente" content="producao">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IP e Prédios Públicos</title>
 <meta name="claude:search" content="Aplicação web para importar planilhas de iluminação pública (XLSX ou CSV), filtrar os dados num grid e gerar relatórios. Inclui cadastro de parcelamentos com encerramento por perfil e confirmação por senha, registro de correções com comentários, e relatório consolidado de PP (prédios públicos) por competência e município. Interface em abas, tabelas densas, exportação CSV/XLSX.">
@@ -25,8 +26,10 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
 .who{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
 .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
 .badge.ok{background:var(--ok-soft);color:var(--ok)}.badge.bad{background:var(--bad-soft);color:var(--bad)}.badge.warn{background:var(--warn-soft);color:var(--warn)}.badge.mut{background:var(--line);color:var(--muted)}
+#amb{display:none;background:#c2410c;color:#fff;text-align:center;font-weight:700;letter-spacing:.5px;padding:5px 10px;font-size:12.5px;position:sticky;top:0;z-index:30}
 #banner{display:none;margin:12px 20px 0;padding:10px 14px;border-radius:8px;background:var(--warn-soft);color:var(--warn)}
 </style>
+<div id="amb">AMBIENTE DE HOMOLOGAÇÃO — dados de teste, separados da produção</div>
 <header>
   <h1>GFA</h1>
   <nav class="tabs" id="tabs">
@@ -115,6 +118,8 @@ ul.tight{margin:4px 0;padding-left:18px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 "use strict";
+const AMBIENTE=(document.querySelector('meta[name="gfa-ambiente"]')?.content||"producao").toLowerCase();
+if(AMBIENTE==="homologacao"){document.getElementById("amb").style.display="block";document.querySelector("header").style.top="27px";document.querySelector("header h1").insertAdjacentHTML("beforeend",' <span class="badge warn">HOMOLOGAÇÃO</span>');}
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

@@ -42,8 +42,18 @@ O dono do artefato é sempre Administrador.
 - `capabilities.json` — declaração de capacidades do artefato (banco, usuário, downloads) com as regras de acesso.
 - `docs/DADOS.md` — estrutura das coleções no banco do artefato.
 
-## Como publicar uma alteração
+## Ambientes
 
-1. Edite `index.html` e faça commit aqui.
-2. Publique o mesmo arquivo no artefato (slug `1d85015e-5a7f-4fda-bea9-896dd2141956`).
-3. Se mudar regras de acesso, atualize `capabilities.json` e declare-as no artefato.
+| Ambiente | Ramo | Artefato (slug) | `<meta name="gfa-ambiente">` |
+|---|---|---|---|
+| Produção | `main` | `1d85015e-5a7f-4fda-bea9-896dd2141956` | `producao` |
+| Homologação | `homologacao` | ver `AMBIENTES.md` | `homologacao` (faixa laranja no topo) |
+
+Cada artefato tem o seu próprio banco de dados: o que se cadastra em homologação não aparece em produção.
+
+## Fluxo de alteração
+
+1. A alteração é feita e commitada em `homologacao`.
+2. O `index.html` é publicado no artefato de homologação com `gfa-ambiente` = `homologacao`.
+3. Aprovada, `homologacao` é mesclado em `main` (sem pull request) e o `index.html` de `main` é publicado no artefato de produção, com `gfa-ambiente` = `producao`.
+4. Se as regras de acesso mudarem, atualize `capabilities.json` e declare-as nos dois artefatos.
