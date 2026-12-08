@@ -1,0 +1,1201 @@
+{
+ "gfa": "local",
+ "versao": 1,
+ "descricao": "Dados iniciais: municípios e parcelamentos",
+ "dados": {
+  "config/municipios": {
+   "items": [
+    {
+     "cod": "1985647",
+     "municipio": "AGUA BRANCA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4782",
+     "municipio": "ANADIA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1443496",
+     "municipio": "ARAPIRACA",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1953036",
+     "municipio": "ATALAIA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6348831",
+     "municipio": "BARRA DE SANTO ANTONIO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6263330",
+     "municipio": "BARRA DE SAO MIGUEL",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4707",
+     "municipio": "BATALHA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1969862",
+     "municipio": "BELEM",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4693",
+     "municipio": "BELO MONTE",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4596",
+     "municipio": "BOCA DA MATA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1962191",
+     "municipio": "BRANQUINHA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4774",
+     "municipio": "CACIMBINHAS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4006",
+     "municipio": "CAJUEIRO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1961950",
+     "municipio": "CAMPESTRE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1969579",
+     "municipio": "CAMPO ALEGRE",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "6159281",
+     "municipio": "CAMPO GRANDE",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "3913",
+     "municipio": "CANAPI",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1952412",
+     "municipio": "CAPELA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "6339964",
+     "municipio": "CARNEIROS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1969439",
+     "municipio": "CHA PRETA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4588630",
+     "municipio": "COITE DO NOIA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1969404",
+     "municipio": "COLONIA LEOPOLDINA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1969366",
+     "municipio": "COQUEIRO SECO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4600",
+     "municipio": "CORURIPE",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6467",
+     "municipio": "CRAIBAS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1984918",
+     "municipio": "DELMIRO GOUVEIA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4677",
+     "municipio": "DOIS RIACHOS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1947630",
+     "municipio": "ESTRELA DE ALAGOAS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1945270",
+     "municipio": "FEIRA GRANDE",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1961209",
+     "municipio": "FELIZ DESERTO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1969250",
+     "municipio": "FLEXEIRAS",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1970437",
+     "municipio": "GIRAU DO PONCIANO",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1960920",
+     "municipio": "IBATEGUARA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "5445868",
+     "municipio": "IGACI",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4511921",
+     "municipio": "IGREJA NOVA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1984578",
+     "municipio": "INHAPI",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1986341",
+     "municipio": "JACARE DOS HOMENS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1969170",
+     "municipio": "JACUIPE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1984438",
+     "municipio": "JAPARATINGA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4880",
+     "municipio": "JARAMATAIA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6426727",
+     "municipio": "JEQUIA DA PRAIA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1951750",
+     "municipio": "JOAQUIM GOMES",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1960555",
+     "municipio": "JUNDIA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4570",
+     "municipio": "JUNQUEIRO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6187706",
+     "municipio": "LAGOA DA CANOA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6714277",
+     "municipio": "LIMOEIRO DE ANADIA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "5010",
+     "municipio": "MACEIO",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4758",
+     "municipio": "MAJOR IZIDORO",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "6392458",
+     "municipio": "MAR VERMELHO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4511891",
+     "municipio": "MARAGOGI",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1947931",
+     "municipio": "MARAVILHA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4944",
+     "municipio": "MARECHAL DEODORO",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4740",
+     "municipio": "MARIBONDO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "251976",
+     "municipio": "MATA GRANDE",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1983989",
+     "municipio": "MATRIZ DE CAMARAGIBE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1952900",
+     "municipio": "MESSIAS",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "5445876",
+     "municipio": "MINADOR DO NEGRAO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4650",
+     "municipio": "MONTEIROPOLIS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4014",
+     "municipio": "MURICI",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1944908",
+     "municipio": "NOVO LINO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4642",
+     "municipio": "OLHO DAGUA DAS FLORES",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1983601",
+     "municipio": "OLHO DAGUA DO CASADO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1951696",
+     "municipio": "OLHO DAGUA GRANDE",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6365531",
+     "municipio": "OLIVENCA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6484786",
+     "municipio": "OURO BRANCO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1964380",
+     "municipio": "PALESTINA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1952382",
+     "municipio": "PALMEIRA DOS INDIOS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6161723",
+     "municipio": "PAO DE ACUCAR",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1954253",
+     "municipio": "PARICONHA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4511280",
+     "municipio": "PARIPUEIRA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1968645",
+     "municipio": "PASSO DE CAMARAGIBE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6392440",
+     "municipio": "PAULO JACINTO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4715",
+     "municipio": "PENEDO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4900332",
+     "municipio": "PIACABUCU",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "5002",
+     "municipio": "PILAR",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1953869",
+     "municipio": "PINDOBA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6478590",
+     "municipio": "PIRANHAS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1980149",
+     "municipio": "POCO DAS TRINCHEIRAS",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "3921",
+     "municipio": "PORTO CALVO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1981803",
+     "municipio": "PORTO DE PEDRAS",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1952102",
+     "municipio": "PORTO REAL DO COLEGIO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1952170",
+     "municipio": "QUEBRANGULO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6229859",
+     "municipio": "RIO LARGO",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6248357",
+     "municipio": "ROTEIRO",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4936",
+     "municipio": "SANTA LUZIA DO NORTE",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4669",
+     "municipio": "SANTANA DO IPANEMA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1951602",
+     "municipio": "SANTANA DO MUNDAU",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4901",
+     "municipio": "SAO BRAS",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4618",
+     "municipio": "SAO JOSE DA LAJE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "4634",
+     "municipio": "SAO JOSE DA TAPERA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6287506",
+     "municipio": "SAO LUIS DO QUITUNDE",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6204090",
+     "municipio": "SAO MIGUEL DOS CAMPOS",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1951599",
+     "municipio": "SAO MIGUEL DOS MILAGRES",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1953672",
+     "municipio": "SAO SEBASTIAO",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "4928",
+     "municipio": "SATUBA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "1955780",
+     "municipio": "SENADOR RUI PALMEIRA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6172563",
+     "municipio": "TANQUE DARCA",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "6295436",
+     "municipio": "TAQUARANA",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1945335",
+     "municipio": "TEOTONIO VILELA",
+     "cigip": "NÃO",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1945971",
+     "municipio": "TRAIPU",
+     "cigip": "SIM",
+     "reg": "OESTE",
+     "enc": "S"
+    },
+    {
+     "cod": "1953583",
+     "municipio": "UNIAO DOS PALMARES",
+     "cigip": "NÃO",
+     "reg": "LESTE",
+     "enc": "N"
+    },
+    {
+     "cod": "6393225",
+     "municipio": "VICOSA",
+     "cigip": "SIM",
+     "reg": "LESTE",
+     "enc": "S"
+    }
+   ]
+  },
+  "parcelamentos/seed00": {
+   "id": "seed00",
+   "cod": "1985647",
+   "municipio": "AGUA BRANCA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000254700",
+   "parcelas": 40,
+   "valor": 12328.8,
+   "ini": "07/2025",
+   "fim": "10/2028",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed01": {
+   "id": "seed01",
+   "cod": "1953036",
+   "municipio": "ATALAIA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000262405",
+   "parcelas": 38,
+   "valor": 10251.29,
+   "ini": "09/2025",
+   "fim": "10/2028",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed02": {
+   "id": "seed02",
+   "cod": "4707",
+   "municipio": "BATALHA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000247924",
+   "parcelas": 41,
+   "valor": 13327.54,
+   "ini": "06/2025",
+   "fim": "10/2028",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed03": {
+   "id": "seed03",
+   "cod": "4006",
+   "municipio": "CAJUEIRO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000267261",
+   "parcelas": 36,
+   "valor": 27203.65,
+   "ini": "10/2025",
+   "fim": "09/2028",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed04": {
+   "id": "seed04",
+   "cod": "4006",
+   "municipio": "CAJUEIRO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000303919",
+   "parcelas": 33,
+   "valor": 22069.33,
+   "ini": "06/2026",
+   "fim": "02/2029",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed05": {
+   "id": "seed05",
+   "cod": "4006",
+   "municipio": "CAJUEIRO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000303919",
+   "parcelas": 33,
+   "valor": 5110.2,
+   "ini": "06/2026",
+   "fim": "02/2029",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed06": {
+   "id": "seed06",
+   "cod": "4677",
+   "municipio": "DOIS RIACHOS",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000312788",
+   "parcelas": 60,
+   "valor": 11174.05,
+   "ini": "08/2026",
+   "fim": "07/2031",
+   "part": "",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed07": {
+   "id": "seed07",
+   "cod": "1945270",
+   "municipio": "FEIRA GRANDE",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000288646",
+   "parcelas": 6,
+   "valor": 10684.61,
+   "ini": "03/2026",
+   "fim": "08/2026",
+   "part": "SIM",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed08": {
+   "id": "seed08",
+   "cod": "1961209",
+   "municipio": "FELIZ DESERTO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000245945",
+   "parcelas": 12,
+   "valor": 2926.77,
+   "ini": "05/2025",
+   "fim": "04/2026",
+   "part": "SIM",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed09": {
+   "id": "seed09",
+   "cod": "4511921",
+   "municipio": "IGREJA NOVA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000292695",
+   "parcelas": 24,
+   "valor": 5739.83,
+   "ini": "04/2026",
+   "fim": "03/2028",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed10": {
+   "id": "seed10",
+   "cod": "1984578",
+   "municipio": "INHAPI",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000285798",
+   "parcelas": 5,
+   "valor": 943.71,
+   "ini": "01/2026",
+   "fim": "05/2026",
+   "part": "NÃO",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed11": {
+   "id": "seed11",
+   "cod": "1984578",
+   "municipio": "INHAPI",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000312928",
+   "parcelas": 8,
+   "valor": 14818.64,
+   "ini": "08/2026",
+   "fim": "03/2027",
+   "part": "",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed12": {
+   "id": "seed12",
+   "cod": "6714277",
+   "municipio": "LIMOEIRO DE ANADIA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000250308",
+   "parcelas": 5,
+   "valor": 50234.49,
+   "ini": "06/2025",
+   "fim": "10/2025",
+   "part": "SIM",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed13": {
+   "id": "seed13",
+   "cod": "4511891",
+   "municipio": "MARAGOGI",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000309639",
+   "parcelas": 4,
+   "valor": 144770.15,
+   "ini": "08/2026",
+   "fim": "11/2026",
+   "part": "",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed14": {
+   "id": "seed14",
+   "cod": "1983989",
+   "municipio": "MATRIZ DE CAMARAGIBE",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000272622",
+   "parcelas": 24,
+   "valor": 7105.36,
+   "ini": "11/2025",
+   "fim": "10/2027",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed15": {
+   "id": "seed15",
+   "cod": "1952900",
+   "municipio": "MESSIAS",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000288643",
+   "parcelas": 34,
+   "valor": 4011.15,
+   "ini": "03/2026",
+   "fim": "12/2028",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed16": {
+   "id": "seed16",
+   "cod": "4014",
+   "municipio": "MURICI",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000291358",
+   "parcelas": 34,
+   "valor": 28381.3,
+   "ini": "04/2026",
+   "fim": "01/2029",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed17": {
+   "id": "seed17",
+   "cod": "4642",
+   "municipio": "OLHO DAGUA DAS FLORES",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "36017",
+   "parcelas": 180,
+   "valor": 1104.04,
+   "ini": "07/2025",
+   "fim": "06/2040",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed18": {
+   "id": "seed18",
+   "cod": "1983601",
+   "municipio": "OLHO DAGUA DO CASADO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000290380",
+   "parcelas": 179,
+   "valor": 26336.76,
+   "ini": "03/2026",
+   "fim": "01/2041",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed19": {
+   "id": "seed19",
+   "cod": "6365531",
+   "municipio": "OLIVENCA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000275024",
+   "parcelas": 99,
+   "valor": 17000.43,
+   "ini": "12/2025",
+   "fim": "02/2034",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed20": {
+   "id": "seed20",
+   "cod": "6161723",
+   "municipio": "PAO DE ACUCAR",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000262479",
+   "parcelas": 12,
+   "valor": 9296.83,
+   "ini": "09/2025",
+   "fim": "08/2026",
+   "part": "NÃO",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed21": {
+   "id": "seed21",
+   "cod": "4715",
+   "municipio": "PENEDO",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000258335",
+   "parcelas": 60,
+   "valor": 4858.2,
+   "ini": "08/2025",
+   "fim": "07/2030",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed22": {
+   "id": "seed22",
+   "cod": "1980149",
+   "municipio": "POCO DAS TRINCHEIRAS",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000292676",
+   "parcelas": 139,
+   "valor": 37249.34,
+   "ini": "04/2026",
+   "fim": "10/2037",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed23": {
+   "id": "seed23",
+   "cod": "4669",
+   "municipio": "SANTANA DO IPANEMA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000257470",
+   "parcelas": 59,
+   "valor": 24355.66,
+   "ini": "08/2025",
+   "fim": "06/2030",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed24": {
+   "id": "seed24",
+   "cod": "4928",
+   "municipio": "SATUBA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000273170",
+   "parcelas": 100,
+   "valor": 71277.53,
+   "ini": "11/2025",
+   "fim": "02/2034",
+   "part": "NÃO",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed25": {
+   "id": "seed25",
+   "cod": "1955780",
+   "municipio": "SENADOR RUI PALMEIRA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000261541",
+   "parcelas": 41,
+   "valor": 2972.88,
+   "ini": "09/2025",
+   "fim": "01/2029",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed26": {
+   "id": "seed26",
+   "cod": "6295436",
+   "municipio": "TAQUARANA",
+   "tipo": "ILUMINAÇÃO",
+   "termo": "700000256343",
+   "parcelas": 30,
+   "valor": 12217.44,
+   "ini": "08/2025",
+   "fim": "01/2028",
+   "part": "SIM",
+   "status": "ATIVO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  },
+  "parcelamentos/seed27": {
+   "id": "seed27",
+   "cod": "4707",
+   "municipio": "BATALHA",
+   "tipo": "PRÉDIOS",
+   "termo": "",
+   "parcelas": 41,
+   "valor": 0,
+   "ini": "",
+   "fim": "",
+   "part": "",
+   "status": "ENCERRADO",
+   "obs": "",
+   "criadoEm": 0,
+   "criadoPor": "",
+   "origem": "RELATORIO_FINANCEIRO_2026-10"
+  }
+ }
+}

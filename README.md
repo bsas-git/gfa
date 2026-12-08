@@ -62,3 +62,13 @@ Cada artefato tem o seu próprio banco de dados: o que se cadastra em homologaç
 2. O `index.html` é publicado no artefato de homologação com `gfa-ambiente` = `homologacao`.
 3. Aprovada, `homologacao` é mesclado em `main` (sem pull request) e o `index.html` de `main` é publicado no artefato de produção, com `gfa-ambiente` = `producao`.
 4. Se as regras de acesso mudarem, atualize `capabilities.json` e declare-as nos dois artefatos.
+
+## Versão local (testes) e GitHub Pages
+
+A versão local é a mesma aplicação com um adaptador (`local/local-shim.js`) que substitui o armazenamento compartilhado do Claude pelo `localStorage` do navegador.
+
+- **Gerar:** `bash local/build.sh` → `dist/index.html` (arquivo único; abre direto no navegador, inclusive via `file://`).
+- **Dados:** ficam só no navegador de quem usa — cada pessoa/navegador tem a sua base. Barra azul no topo: trocar usuário de teste (Administrador dono, Gestor, Operador, Consulta, + novos), **Exportar JSON** (backup), **Importar JSON** (substituir ou mesclar) e **Limpar**.
+- **Dados iniciais:** `local/dados-iniciais.json` (municípios e parcelamentos) pode ser carregado por *Importar JSON*. Não é publicado no Pages.
+- **Perfis e senhas** funcionam como na versão Claude, mas sem controle de acesso real (qualquer pessoa troca de usuário na barra) — uso apenas para testes.
+- **GitHub Pages:** o workflow `.github/workflows/pages.yml` gera o build em todo push para `main`/`homologacao` e publica a partir de `main`. Ative uma vez em *Settings → Pages → Build and deployment → Source: GitHub Actions*. Atenção: em repositório privado o Pages exige plano pago, e o site publicado fica acessível a quem tiver o endereço (o código é público, os dados não — continuam no navegador).

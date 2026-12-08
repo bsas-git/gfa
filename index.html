@@ -119,6 +119,7 @@ ul.tight{margin:4px 0;padding-left:18px}
 <script>
 "use strict";
 const AMBIENTE=(document.querySelector('meta[name="gfa-ambiente"]')?.content||"producao").toLowerCase();
+if(AMBIENTE==="local"){document.querySelector("header h1").insertAdjacentHTML("beforeend",' <span class="badge">LOCAL</span>');}
 if(AMBIENTE==="homologacao"){document.getElementById("amb").style.display="block";document.querySelector("header").style.top="27px";document.querySelector("header h1").insertAdjacentHTML("beforeend",' <span class="badge warn">HOMOLOGAÇÃO</span>');}
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);

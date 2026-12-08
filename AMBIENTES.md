@@ -11,3 +11,9 @@ fica sempre com `producao`).
 
 Homologação foi iniciada com a mesma lista de municípios e os mesmos parcelamentos de produção;
 os demais dados (IP, PP, correções, créditos/débitos, perfis, auditoria) são independentes.
+
+## Local / GitHub Pages
+
+- Build: `bash local/build.sh` → `dist/index.html` (ambiente `local`, badge LOCAL e barra azul).
+- Publicação: GitHub Actions → GitHub Pages a partir de `main` (endereço esperado: https://bsas-git.github.io/gfa/).
+- Persistência: `localStorage` do navegador; sem dados compartilhados entre usuários.
