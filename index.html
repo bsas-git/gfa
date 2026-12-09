@@ -176,7 +176,7 @@ const S={db:null,user:null,dl:null,
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
   ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
       pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
-      pa:{tipo:"",st:"ATIVO",q:""},co:{comp:"",q:"",focus:null},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
+      pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
 const corrDe=(comp,cod)=>S.corr.filter(c=>String(c.comp)===String(comp)&&c.cod===cod);
 const comDe=id=>S.coment.filter(c=>c.corrId===id).sort((a,b)=>a.em-b.em);
 const fmo=v=>v==null||v===""?"—":fm(v);
@@ -315,6 +315,7 @@ function doRender(){
   if(t==="ip")m.innerHTML=viewIP();else if(t==="predios")m.innerHTML=viewPredios();
   else if(t==="parcelamentos")m.innerHTML=viewParc();else if(t==="correcoes")m.innerHTML=viewCorr();else if(t==="creditos-debitos")m.innerHTML=viewLanc();else if(t==="auditagem")m.innerHTML=viewAud();else m.innerHTML=viewConfig();
   if(t==="creditos-debitos"&&S.ui.cd.focus){const r=document.getElementById("cd_"+S.ui.cd.focus);if(r)r.scrollIntoView({block:"center"})}
+  if(t==="parcelamentos"&&S.ui.pa.focus){const r=document.getElementById("pa_"+S.ui.pa.focus);if(r)r.scrollIntoView({block:"center"})}
   if(t==="correcoes"&&S.ui.co.focus){const r=document.getElementById("co_"+S.ui.co.focus);if(r){r.scrollIntoView({block:"center"});}}
   if(keepFocus){const el=document.getElementById(keepFocus);if(el){el.focus();try{if(selS!=null)el.setSelectionRange(selS,selS)}catch(e){}}}
 }
@@ -489,7 +490,7 @@ function predRows(){
     const parc=ps.reduce((s,p)=>s+(p.valor||0),0);
     const info=ps.map(p=>p.ini&&p.parcelas?`${monthsDiff(mmaaToComp(p.ini),c)+1}/${p.parcelas}`:"").filter(Boolean).join(", ");
     const fat=it.faturas||0,deb=lancSoma(c,m.cod,"DÉBITO"),cred=lancSoma(c,m.cod,"CRÉDITO"),nDeb=lancDe(c,m.cod,"DÉBITO").length,nCred=lancDe(c,m.cod,"CRÉDITO").length;
-    return{cod:m.cod,municipio:m.municipio,reg:m.reg,cigip:m.cigip,fat,parc,info,deb,cred,nDeb,nCred,corrV:corrSoma(c,m.cod),corrD:corrDif(c,m.cod),corr:corrDe(c,m.cod).length,total:fat+corrDif(c,m.cod)+parc+deb-cred}});
+    return{cod:m.cod,municipio:m.municipio,reg:m.reg,cigip:m.cigip,fat,parc,info,nParc:ps.length,deb,cred,nDeb,nCred,corrV:corrSoma(c,m.cod),corrD:corrDif(c,m.cod),corr:corrDe(c,m.cod).length,total:fat+corrDif(c,m.cod)+parc+deb-cred}});
   rows=rows.filter(r=>(!f.reg||r.reg===f.reg)&&(!f.cigip||r.cigip===f.cigip)&&(!q||norm(r.municipio+" "+r.cod).includes(q))&&(!f.only||r.fat||r.parc||r.deb||r.cred||r.corr));
   const k=f.sort,d=f.dir;rows.sort((a,b)=>(typeof a[k]==="number"?a[k]-b[k]:String(a[k]).localeCompare(String(b[k]),"pt"))*d);
   return rows;
@@ -525,7 +526,7 @@ function viewPredios(){
   <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th>${cols.map(([k,l,n])=>`<th data-pk="${k}" class="${n?"num":""}">${l}${f.sort===k?`<span class="ar"> ${f.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
   const cell=(r,k)=>ed?`<input class="cell" id="c_${esc(r.cod)}_${k}" data-cod="${esc(r.cod)}" data-f="${k}" value="${r[k]?esc(N2.format(r[k])):""}" placeholder="0,00">`:esc(fm(r[k]));
   h+=rows.map(r=>`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.reg)}</td>
-    <td class="num">${cell(r,"fat")}</td><td class="num">${r.corr?`${fm(r.corrV)} ${corrCell(f.comp,r.cod)}<div class="sub ${r.corrD<0?"neg":""}">dif. ${fm(r.corrD)}</div>`:'<span class="zero">—</span>'}</td><td class="num">${fm(r.parc)}${r.info?` <span class="sub">${esc(r.info)}</span>`:""}</td>
+    <td class="num">${cell(r,"fat")}</td><td class="num">${r.corr?`${fm(r.corrV)} ${corrCell(f.comp,r.cod)}<div class="sub ${r.corrD<0?"neg":""}">dif. ${fm(r.corrD)}</div>`:'<span class="zero">—</span>'}</td><td class="num">${fm(r.parc)}${r.nParc>1?` <button class="cbtn" data-parclist="${esc(f.comp)}|${esc(r.cod)}" title="Ver parcelamentos">${r.nParc}</button>`:r.info?` <span class="sub">${esc(r.info)}</span>`:""}</td>
     <td class="num">${lancCell(f.comp,r.cod,"DÉBITO")}</td><td class="num">${lancCell(f.comp,r.cod,"CRÉDITO")}</td><td class="num${r.total<0?" neg":""}"><b>${fm(r.total)}</b></td></tr>`).join("")||`<tr><td colspan="9" class="empty">${S.db&&S.ppLoaded&&!S.ppComps[Number(f.comp)]?`Competência ${esc(f.comp||"")} não aberta — sem registros. Use “Nova competência” para abri-la.`:S.mun.length?"Nenhum município com esses filtros.":"Lista de municípios vazia — cadastre em Configurações."}</td></tr>`;
   h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num">${fm(sum("fat"))}</td><td class="num">${fm(sum("corrV"))} <span class="sub">(${sum("corr")})</span><div class="sub">dif. ${fm(sum("corrD"))}</div></td><td class="num">${fm(sum("parc"))}</td><td class="num">${fm(sum("deb"))} <span class="sub">(${sum("nDeb")})</span></td><td class="num">${fm(sum("cred"))} <span class="sub">(${sum("nCred")})</span></td><td class="num">${fm(sum("total"))}</td></tr></tfoot></table></div></div>
 `;
@@ -634,7 +635,7 @@ function viewParc(){
   <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Município</th><th>Termo</th><th>Tipo</th><th class="num">Entrada</th><th class="num">Parcelas</th><th class="num">Valor parcela</th><th>Início</th><th>Fim</th><th>Parcela atual</th><th>Participação</th><th>Situação</th><th>Observações</th><th></th></tr></thead><tbody>`;
   h+=rows.map(p=>{const ini=mmaaToComp(p.ini),cur=ini&&p.parcelas?monthsDiff(ini,c)+1:null;
     const st=p.status==="ATIVO"?`<span class="badge ok">ATIVO</span>`:`<span class="badge mut" title="${esc(p.encMotivo?("Motivo: "+p.encMotivo):"")}">ENCERRADO</span>`;
-    return`<tr><td>${esc(p.municipio)}</td><td>${esc(p.termo)}</td><td>${esc(p.tipo)}</td><td class="num">${p.entrada?fm(p.entrada):""}</td><td class="num">${esc(p.parcelas||"")}</td><td class="num">${p.valor?fm(p.valor):""}</td><td>${esc(p.ini||"")}</td><td>${esc(p.fim||"")}</td>
+    return`<tr id="pa_${esc(p.id)}"${f.focus===p.id?' class="focus"':""}><td>${esc(p.municipio)}</td><td>${esc(p.termo)}</td><td>${esc(p.tipo)}</td><td class="num">${p.entrada?fm(p.entrada):""}</td><td class="num">${esc(p.parcelas||"")}</td><td class="num">${p.valor?fm(p.valor):""}</td><td>${esc(p.ini||"")}</td><td>${esc(p.fim||"")}</td>
     <td>${cur!=null&&p.status==="ATIVO"?(cur<1?`<span class="sub">a iniciar</span>`:cur>p.parcelas?`<span class="badge warn">fim previsto passou</span>`:`${cur}/${esc(p.parcelas)}`):""}</td>
     <td>${esc(p.part||"")}</td><td>${st}</td><td style="white-space:normal;min-width:160px">${esc(p.obs||"")}${p.status==="ENCERRADO"&&p.encEm?`<div class="sub">Encerrado em ${new Date(p.encEm).toLocaleDateString("pt-BR")} por ${esc(nameOf(p.encPor))}: ${esc(p.encMotivo||"")}</div>`:""}</td>
     <td style="text-align:right">${p.status==="ATIVO"&&can("editar")&&S.db?`<button class="btn sm" data-edit="${esc(p.id)}">Editar</button> `:""}
@@ -839,6 +840,14 @@ function lancList(comp,cod,tipo){const ls=lancDe(comp,cod,tipo),m=munOf(cod);res
    <tfoot><tr><td class="num">${fm(ls.reduce((s,l)=>s+(l.valor||0),0))}</td><td colspan="3">${ls.length} lançamento(s)</td></tr></tfoot></table>`});
   $("#modalRoot").querySelectorAll("[data-gocd]").forEach(b=>b.addEventListener("click",()=>{Object.assign(S.ui.cd,{focus:b.dataset.gocd,comp:"",tipo:"",q:""});$("#modalRoot").innerHTML="";
     if(location.hash==="#creditos-debitos")render();else location.hash="creditos-debitos";}));
+}
+function parcList(comp,cod){const c=Number(comp),ps=parcAtivosPredios(cod,c),m=munOf(cod);
+  modal({wide:true,title:`Parcelamentos (PRÉDIOS) · ${m?.municipio||cod} · ${comp}`,ok:"Fechar",cancel:null,body:`<table class="g"><thead><tr><th>Termo</th><th class="num">Valor da parcela</th><th>Parcela atual</th><th>Início</th><th>Fim</th><th>Participação</th><th></th></tr></thead><tbody>
+   ${ps.map(p=>`<tr><td style="white-space:normal">${esc(p.termo||"—")}</td><td class="num">${fm(p.valor)}</td><td>${p.ini&&p.parcelas?`${monthsDiff(mmaaToComp(p.ini),c)+1}/${p.parcelas}`:"—"}</td><td>${esc(p.ini||"")}</td><td>${esc(p.fim||"")}</td><td>${esc(p.part||"")}</td>
+   <td><button class="lnk" data-gopa="${esc(p.id)}">Abrir em Parcelamentos</button></td></tr>`).join("")}</tbody>
+   <tfoot><tr><td></td><td class="num">${fm(ps.reduce((s,p)=>s+(p.valor||0),0))}</td><td colspan="5">${ps.length} parcelamento(s) ativo(s)</td></tr></tfoot></table>`});
+  $("#modalRoot").querySelectorAll("[data-gopa]").forEach(b=>b.addEventListener("click",()=>{Object.assign(S.ui.pa,{focus:b.dataset.gopa,tipo:"",st:"",q:""});$("#modalRoot").innerHTML="";
+    if(location.hash==="#parcelamentos")render();else location.hash="parcelamentos";}));
 }
 function lancExport(){return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","TIPO","VALOR","MOTIVO","REGISTRADO EM"],
   rows:lancRows().map(l=>[String(l.comp),l.cod,l.municipio,l.tipo,l.valor,l.motivo,dt(l.criadoEm)])}}
@@ -1106,7 +1115,7 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(id==="cdComp"){S.ui.cd.comp=t.value;S.ui.cd.focus=null;render()}
   else if(id==="cdTipo"){S.ui.cd.tipo=t.value;S.ui.cd.focus=null;render()}
   else if(id==="coComp"){S.ui.co.comp=t.value;S.ui.co.focus=null;render()}
-  else if(id==="paTipo"){S.ui.pa.tipo=t.value;render()}else if(id==="paSt"){S.ui.pa.st=t.value;render()}
+  else if(id==="paTipo"){S.ui.pa.tipo=t.value;S.ui.pa.focus=null;render()}else if(id==="paSt"){S.ui.pa.st=t.value;S.ui.pa.focus=null;render()}
   else if(id==="ipFile"&&t.files.length){const fs=[...t.files];t.value="";importIP(fs)}
   else if(id==="prFile"&&t.files[0]){importPredios(t.files[0]);t.value=""}
   else if(id==="munFile"&&t.files[0]){importMun(t.files[0]);t.value=""}
@@ -1160,6 +1169,7 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="cdNew")lancForm();
   else if(t.dataset.cdedit)lancForm(S.lanc.find(x=>x.id===t.dataset.cdedit));
   else if(t.dataset.cddel)lancDel(t.dataset.cddel);
+  else if(t.dataset.parclist){const [c,cod]=t.dataset.parclist.split("|");parcList(c,cod)}
   else if(t.dataset.lanclist){const [c,cod,tp]=t.dataset.lanclist.split("|");lancList(c,cod,tp)}
   else if(id==="cdXls"){const d=lancExport();save("CREDITOS_DEBITOS.xlsx",xlsxBlob([["CREDITOS_DEBITOS",d.cols,d.rows]]))}
   else if(t.dataset.coedit)corrForm(S.corr.find(x=>x.id===t.dataset.coedit));
