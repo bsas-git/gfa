@@ -353,10 +353,10 @@ function viewIP(){
    <label>Ativo<select id="fCig">${opts(["SIM","NÃO"],f.cigip)}</select></label>
    <label>Busca<input type="text" id="fQ" placeholder="Município, parceiro, conta…" value="${esc(f.q)}"></label>
    <button class="btn" id="fClr">Limpar</button><span class="sp"></span>
-   ${can("importar")?`<button class="btn pri" id="ipImp">Importar planilha / CSV</button>`:""}
+   ${can("importar")?`<button class="btn pri" id="ipImp">Importar planilhas / CSV</button>`:""}
    <button class="btn" data-print="ip">🖨 Imprimir</button>${S.dl?`<button class="btn" id="ipCsv">Exportar CSV</button><button class="btn" id="ipXls">Exportar XLSX</button>`:`<button class="btn" id="ipCopy">Copiar tabela</button>`}
   </div>`;
-  if(!comps.length)return h+`<div class="card empty">Nenhuma competência importada ainda.${can("importar")?" Use <b>Importar planilha / CSV</b> para carregar o arquivo do convênio (ex.: CONVENIO CIP EQTL AL 09.2026).":""}</div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" hidden>`;
+  if(!comps.length)return h+`<div class="card empty">Nenhuma competência importada ainda.${can("importar")?" Use <b>Importar planilhas / CSV</b> para carregar um ou mais arquivos do convênio (ex.: CONVENIO CIP EQTL AL 09.2026).":""}</div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" multiple hidden>`;
   h+=`<div class="kpis">
    <div class="kpi"><span>Linhas</span><b>${N0.format(rows.length)}</b></div>
    <div class="kpi"><span>Vlr arrecadado</span><b>${fm(sum("vlrArr"))}</b></div>
@@ -381,18 +381,20 @@ function viewIP(){
   h+=`<div class="sec-title"><h2>Resumo por responsável</h2><span class="sub">segue os filtros acima</span></div>
   <div class="card"><table class="g"><thead><tr><th>Responsável</th><th class="num">Municípios</th><th class="num">Vlr arrecadado</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th class="num">Deficitários</th></tr></thead><tbody>
   ${Object.entries(grp).sort().map(([k,g])=>`<tr><td>${esc(k)}</td><td class="num">${g.n}</td><td class="num">${fm(g.arr)}</td><td class="num">${fm(g.ip)}</td><td class="num${g.saldo<0?" neg":""}">${fm(g.saldo)}</td><td class="num">${g.def}</td></tr>`).join("")}
-  </tbody></table></div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" hidden>`;
+  </tbody></table></div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" multiple hidden>`;
   return h;
 }
 
-/* --- importação IP --- */
-async function importIP(file){
-  let sheets;try{sheets=await readTable(file)}catch(e){return modalMsg("Não foi possível ler o arquivo",esc(e.message||e))}
+/* --- importação IP (várias planilhas; conferência por município + competência) --- */
+const ipKey=r=>String(r.parceiro||"").trim()||String(r.nome||"").trim();
+const ipSoma=(rs,k)=>Math.round(rs.reduce((s,r)=>s+(r[k]||0),0)*100)/100;
+async function parseIPFile(file){
+  let sheets;try{sheets=await readTable(file)}catch(e){return{file,err:`Não foi possível ler o arquivo: ${esc(e.message||e)}`}}
   const need=IPCOLS.map(c=>c[0]);
   const hd=findHeader(sheets,["COMPETENCIA","CONTA CONTRATO"]);
-  if(!hd)return modalMsg("Planilha fora do padrão",`Não encontrei a linha de cabeçalho com <b>COMPETENCIA</b> e <b>CONTA CONTRATO</b>.<br><br>Colunas esperadas:<br><span class="sub">${need.map(esc).join(", ")}</span>`);
+  if(!hd)return{file,err:`Planilha fora do padrão: não encontrei o cabeçalho com <b>COMPETENCIA</b> e <b>CONTA CONTRATO</b>.`};
   const miss=need.filter(c=>!hd.hdr.includes(c));
-  if(miss.length)return modalMsg("Colunas ausentes",`A aba <b>${esc(hd.sheet.name)}</b> não tem: <ul class="tight">${miss.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>Corrija a planilha e importe de novo.`);
+  if(miss.length)return{file,err:`Colunas ausentes na aba <b>${esc(hd.sheet.name)}</b>: ${miss.map(esc).join(", ")}.`};
   const ix=Object.fromEntries(IPCOLS.map(([n,k])=>[k,hd.hdr.indexOf(n)]));
   const byComp={},bad=[];
   hd.sheet.rows.slice(hd.idx+1).forEach((r,i)=>{
@@ -405,26 +407,59 @@ async function importIP(file){
     o.comp=comp;o.parceiro=codKey(o.parceiro)||o.parceiro;o.analise=o.analise.toUpperCase();
     (byComp[comp]??=[]).push(o);
   });
-  const comps=Object.keys(byComp).sort();
-  if(!comps.length)return modalMsg("Nada para importar","Nenhuma linha válida encontrada (COMPETENCIA deve ser AAAACC, ex.: 202609).");
-  const rowsAll=comps.flatMap(c=>byComp[c]);
-  const sem=rowsAll.filter(r=>!munOf(r.parceiro)), pda=rowsAll.filter(r=>Math.abs(r.pda)>0.004);
-  const exist=comps.filter(c=>S.ip[c]);
-  const body=`<div>Arquivo <b>${esc(file.name)}</b> · aba <b>${esc(hd.sheet.name)}</b></div>
-   <table class="g"><thead><tr><th>Competência</th><th class="num">Linhas</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
-   ${comps.map(c=>{const rs=byComp[c];return`<tr><td>${esc(c)}</td><td class="num">${rs.length}</td><td class="num">${fm(rs.reduce((s,r)=>s+r.valorTotalIp,0))}</td><td class="num">${fm(rs.reduce((s,r)=>s+r.saldo,0))}</td><td>${S.ip[c]?'<span class="badge warn">substitui</span>':'<span class="badge ok">nova</span>'}</td></tr>`}).join("")}</tbody></table>
-   ${pda.length?`<div class="note warn"><b>Atenção — PDA com valor em ${pda.length} linha(s):</b><ul class="tight">${pda.slice(0,12).map(r=>`<li>${esc(munOf(r.parceiro)?.municipio||r.nome)} (${esc(r.comp)}): ${fm(r.pda)}</li>`).join("")}${pda.length>12?"<li>…</li>":""}</ul></div>`:`<div class="note">Nenhum valor de PDA nesta planilha.</div>`}
+  const n=Object.values(byComp).reduce((s,a)=>s+a.length,0);
+  if(!n)return{file,err:"Nenhuma linha válida encontrada (COMPETENCIA deve ser AAAACC, ex.: 202609)."};
+  return{file,sheet:hd.sheet.name,byComp,bad,n};
+}
+async function importIP(files){
+  files=[].concat(files||[]);if(!files.length)return;
+  const res=[];for(const f of files)res.push(await parseIPFile(f));
+  const ok=res.filter(r=>!r.err),errs=res.filter(r=>r.err);
+  if(!ok.length)return modalMsg("Não foi possível importar",`<ul class="tight">${errs.map(r=>`<li><b>${esc(r.file.name)}</b>: ${r.err}</li>`).join("")}</ul>`);
+  /* agrupa por competência → município; entre arquivos, o último arquivo prevalece e é avisado */
+  const grp={},dupArq=[];
+  ok.forEach(r=>Object.entries(r.byComp).forEach(([c,rows])=>{
+    const m=grp[c]??={};
+    const porK={};rows.forEach(x=>(porK[ipKey(x)]??=[]).push(x));
+    Object.entries(porK).forEach(([k,rs])=>{
+      if(m[k]&&m[k].arq!==r.file.name)dupArq.push({c,nome:rs[0].nome,a:m[k].arq,b:r.file.name});
+      m[k]={rows:rs,arq:r.file.name,nome:rs[0].nome};
+    });
+  }));
+  const comps=Object.keys(grp).sort();
+  const novos=c=>Object.values(grp[c]).flatMap(g=>g.rows);
+  const rowsAll=comps.flatMap(novos);
+  const sem=rowsAll.filter(r=>!munOf(r.parceiro)),pda=rowsAll.filter(r=>Math.abs(r.pda)>0.004);
+  /* conflitos: município já lançado na mesma competência */
+  const conf=[];
+  comps.forEach(c=>{const ex=S.ip[c]?.rows||[];Object.entries(grp[c]).forEach(([k,g])=>{
+    const old=ex.filter(r=>ipKey(r)===k);if(old.length)conf.push({c,k,nome:munOf(g.rows[0].parceiro)?.municipio||g.nome,old,nw:g.rows,arq:g.arq});});});
+  conf.sort((a,b)=>a.c.localeCompare(b.c)||a.nome.localeCompare(b.nome,"pt"));
+  const nMun=c=>Object.keys(grp[c]).length;
+  const body=`
+   <table class="g"><thead><tr><th>Arquivo</th><th>Aba</th><th class="num">Linhas</th><th>Situação</th></tr></thead><tbody>
+   ${res.map(r=>`<tr><td>${esc(r.file.name)}</td><td>${r.err?"":esc(r.sheet)}</td><td class="num">${r.err?"—":r.n}</td><td>${r.err?`<span class="badge warn">ignorado</span> <span class="sub">${r.err}</span>`:'<span class="badge ok">lido</span>'}</td></tr>`).join("")}</tbody></table>
+   <table class="g"><thead><tr><th>Competência</th><th class="num">Municípios</th><th class="num">Linhas</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
+   ${comps.map(c=>{const rs=novos(c);const nc=conf.filter(x=>x.c===c).length;return`<tr><td>${esc(c)}</td><td class="num">${nMun(c)}</td><td class="num">${rs.length}</td><td class="num">${fm(ipSoma(rs,"valorTotalIp"))}</td><td class="num">${fm(ipSoma(rs,"saldo"))}</td><td>${nc?`<span class="badge warn">${nc} já lançado(s)</span>`:S.ip[c]?'<span class="badge ok">acrescenta</span>':'<span class="badge ok">nova</span>'}</td></tr>`}).join("")}</tbody></table>
+   ${conf.length?`<div class="note warn"><b>Já existe valor lançado para ${conf.length} município(s) na mesma competência.</b> Confira abaixo. Ao confirmar, os valores <b>atuais</b> serão substituídos pelos <b>novos</b>; para desistir, cancele a operação (nada será importado).</div>
+   <div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th class="num">Linhas atuais</th><th class="num">Valor total IP atual</th><th class="num">Saldo atual</th><th class="num">Linhas novas</th><th class="num">Valor total IP novo</th><th class="num">Saldo novo</th><th class="num">Diferença (valor IP)</th></tr></thead><tbody>
+   ${conf.map(x=>{const a=ipSoma(x.old,"valorTotalIp"),b=ipSoma(x.nw,"valorTotalIp"),d=Math.round((b-a)*100)/100;return`<tr><td>${esc(x.c)}</td><td>${esc(x.nome)}</td><td class="num">${x.old.length}</td><td class="num">${fm(a)}</td><td class="num">${fm(ipSoma(x.old,"saldo"))}</td><td class="num">${x.nw.length}</td><td class="num">${fm(b)}</td><td class="num">${fm(ipSoma(x.nw,"saldo"))}</td><td class="num ${d<0?"neg":d>0?"pos":""}">${fm(d)}</td></tr>`}).join("")}</tbody></table></div>`:""}
+   ${dupArq.length?`<div class="note warn"><b>Município repetido em mais de um arquivo (prevalece o último):</b><ul class="tight">${dupArq.slice(0,8).map(d=>`<li>${esc(d.nome)} (${esc(d.c)}): ${esc(d.a)} → ${esc(d.b)}</li>`).join("")}${dupArq.length>8?"<li>…</li>":""}</ul></div>`:""}
+   ${pda.length?`<div class="note warn"><b>Atenção — PDA com valor em ${pda.length} linha(s):</b><ul class="tight">${pda.slice(0,12).map(r=>`<li>${esc(munOf(r.parceiro)?.municipio||r.nome)} (${esc(r.comp)}): ${fm(r.pda)}</li>`).join("")}${pda.length>12?"<li>…</li>":""}</ul></div>`:`<div class="note">Nenhum valor de PDA nas planilhas.</div>`}
    ${sem.length?`<div class="note warn">${sem.length} parceiro(s) não estão na lista de municípios: ${sem.slice(0,8).map(r=>esc(r.parceiro+" "+r.nome)).join("; ")}${sem.length>8?"…":""}</div>`:""}
-   ${bad.length?`<div class="note warn">${bad.length} linha(s) ignoradas por COMPETENCIA inválida (linhas ${bad.slice(0,10).join(", ")}${bad.length>10?"…":""}).</div>`:""}
-   ${exist.length?`<div class="note warn">A(s) competência(s) ${exist.map(esc).join(", ")} já existe(m) e será(ão) substituída(s).</div>`:""}`;
-  modal({title:"Confirmar importação",body,ok:"Importar",onOk:async()=>{
+   ${ok.some(r=>r.bad.length)?`<div class="note warn">${ok.reduce((s,r)=>s+r.bad.length,0)} linha(s) ignoradas por COMPETENCIA inválida.</div>`:""}`;
+  modal({wide:true,title:conf.length?"Conferir e confirmar substituição":"Confirmar importação",body,ok:conf.length?`Substituir ${conf.length} e importar`:"Importar",onOk:async()=>{
     for(const c of comps){
-      const doc={comp:c,rows:byComp[c],arquivo:file.name,em:Date.now(),por:S.me.id||""};
-      const old=S.ip[c];
-      if(S.db)await S.db.doc("ip/"+c).set(doc); else S.ip[c]=doc;
-      audit("IP",old?"Substituição de competência":"Importação","Competência "+c,old?ipResumo(old):null,ipResumo(doc));
+      const old=S.ip[c],trocar=new Set(Object.keys(grp[c]));
+      const mant=(old?.rows||[]).filter(r=>!trocar.has(ipKey(r)));
+      const nomes=new Set(String(old?.arquivo||"").split("; ").filter(Boolean));
+      Object.values(grp[c]).forEach(g=>nomes.add(g.arq));
+      const doc={comp:c,rows:[...mant,...novos(c)],arquivo:[...nomes].join("; "),em:Date.now(),por:S.me.id||""};
+      if(S.db)await S.db.doc("ip/"+c).set(doc);else S.ip[c]=doc;
+      audit("IP",old?"Importação em competência existente":"Importação","Competência "+c,old?ipResumo(old):null,ipResumo(doc));
+      conf.filter(x=>x.c===c).forEach(x=>audit("IP","Substituição de município",`Competência ${c} · ${x.nome}`,{linhas:x.old.length,valorTotalIp:ipSoma(x.old,"valorTotalIp"),saldo:ipSoma(x.old,"saldo")},{linhas:x.nw.length,valorTotalIp:ipSoma(x.nw,"valorTotalIp"),saldo:ipSoma(x.nw,"saldo"),arquivo:x.arq}));
     }
-    S.ui.ip.comp=comps[comps.length-1];toast(`${rowsAll.length} linhas importadas`);render();
+    S.ui.ip.comp=comps[comps.length-1];toast(`${rowsAll.length} linhas importadas${conf.length?` (${conf.length} município(s) substituído(s))`:""}`);render();
   }});
 }
 
@@ -1072,7 +1107,7 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(id==="cdTipo"){S.ui.cd.tipo=t.value;S.ui.cd.focus=null;render()}
   else if(id==="coComp"){S.ui.co.comp=t.value;S.ui.co.focus=null;render()}
   else if(id==="paTipo"){S.ui.pa.tipo=t.value;render()}else if(id==="paSt"){S.ui.pa.st=t.value;render()}
-  else if(id==="ipFile"&&t.files[0]){importIP(t.files[0]);t.value=""}
+  else if(id==="ipFile"&&t.files.length){const fs=[...t.files];t.value="";importIP(fs)}
   else if(id==="prFile"&&t.files[0]){importPredios(t.files[0]);t.value=""}
   else if(id==="munFile"&&t.files[0]){importMun(t.files[0]);t.value=""}
   else if(t.dataset.pc){const k=t.dataset.pc,cols=printCols(k);const cur=Array.isArray(S.printCfg[k])&&S.printCfg[k].length?S.printCfg[k].filter(c=>cols.includes(c)):cols.slice();

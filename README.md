@@ -63,6 +63,8 @@ Cada artefato tem o seu próprio banco de dados: o que se cadastra em homologaç
 3. Aprovada, `homologacao` é mesclado em `main` (sem pull request) e o `index.html` de `main` é publicado no artefato de produção, com `gfa-ambiente` = `producao`.
 4. Se as regras de acesso mudarem, atualize `capabilities.json` e declare-as nos dois artefatos.
 
+- **Importação de IP:** aceita várias planilhas de uma vez. Para cada competência + município já lançado, o sistema mostra valores atuais x novos e só substitui após confirmação; cancelar não importa nada. Municípios que não estão na planilha permanecem na competência.
+
 ## Versão local (testes) e GitHub Pages
 
 A versão local é a mesma aplicação com um adaptador (`local/local-shim.js`) que substitui o armazenamento compartilhado do Claude pelo `localStorage` do navegador.
