@@ -35,6 +35,7 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
   <h1>GFA</h1>
   <nav class="tabs" id="tabs">
     <a href="#ip" data-t="ip">IP</a>
+    <a href="#cip" data-t="cip">CIP</a>
     <a href="#predios" data-t="predios">PP</a>
     <a href="#correcoes" data-t="correcoes">PP Correções</a>
     <a href="#parcelamentos" data-t="parcelamentos">Parcelamentos</a>
@@ -172,11 +173,11 @@ const S={db:null,user:null,dl:null,
   mun:[],munBy:new Map(),munByName:new Map(),
   ip:{},parc:[],perfis:{},predios:{},predUnsub:null,predComp:null,names:{},
   corr:[],coment:[],openCom:null,
-  lanc:[],senhasIdx:{},acessos:{},ppComps:{},ppLoaded:false,printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
+  lanc:[],senhasIdx:{},acessos:{},ppComps:{},ppLoaded:false,cipComps:{},cipLoaded:false,cipDocs:{},printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
   ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
       pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
-      pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
+      pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},ci:{comp:"",q:"",reg:"",sit:""},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
 const corrDe=(comp,cod)=>S.corr.filter(c=>String(c.comp)===String(comp)&&c.cod===cod);
 const comDe=id=>S.coment.filter(c=>c.corrId===id).sort((a,b)=>a.em-b.em);
 const fmo=v=>v==null||v===""?"—":fm(v);
@@ -265,6 +266,8 @@ async function init(){
   db.collection("parcelamentos").onSnapshot(q=>{S.parc=q.docs.map(d=>({...d.data()}));S.loaded.parc=true;render();},fail);
   db.collection("pp_comps").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.comp]=x});S.ppComps=o;
     if(!S.ppLoaded){S.ppLoaded=true;const cs=Object.keys(o).map(Number).sort();if(cs.length&&!S.ui.pr.userSet){S.ui.pr.comp=cs[cs.length-1];subPredios();}}render();},fail);
+  db.collection("cip_comps").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.comp]=x});S.cipComps=o;
+    if(!S.cipLoaded){S.cipLoaded=true;const cs=Object.keys(o).sort();if(cs.length&&!S.ui.ci.userSet){S.ui.ci.comp=cs[cs.length-1];subCip();}}render();},fail);
   db.collection("lancamentos").onSnapshot(q=>{S.lanc=q.docs.map(d=>({...d.data()}));S.loaded.lanc=true;render();},fail);
   db.collection("correcoes").onSnapshot(q=>{S.corr=q.docs.map(d=>({...d.data()}));S.loaded.corr=true;render();},fail);
   db.collection("comentarios").onSnapshot(q=>{S.coment=q.docs.map(d=>({...d.data()}));render();if(S.openCom)refreshComList();},fail);
@@ -301,7 +304,7 @@ async function resolveNames(ids){
 const nameOf=id=>S.names[id]||"Usuário";
 
 /* ============ roteamento ============ */
-function route(){const h=location.hash.slice(1);S.ui.tab=["ip","predios","parcelamentos","correcoes","creditos-debitos","config","auditagem"].includes(h)?h:"ip";
+function route(){const h=location.hash.slice(1);S.ui.tab=["ip","cip","predios","parcelamentos","correcoes","creditos-debitos","config","auditagem"].includes(h)?h:"ip";
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===S.ui.tab));}
 addEventListener("hashchange",()=>{route();render()});
 
@@ -312,7 +315,7 @@ function doRender(){
   const m=$("#main"),t=S.ui.tab;
   if(S.me.perfil==="bloqueado"){m.innerHTML=`<div class="card empty" style="padding:40px"><b>Acesso bloqueado.</b><br>Seu usuário foi bloqueado no GFA. Fale com um administrador.</div>`;return}
   const keepFocus=document.activeElement&&document.activeElement.id;const selS=document.activeElement?.selectionStart;
-  if(t==="ip")m.innerHTML=viewIP();else if(t==="predios")m.innerHTML=viewPredios();
+  if(t==="ip")m.innerHTML=viewIP();else if(t==="cip")m.innerHTML=viewCip();else if(t==="predios")m.innerHTML=viewPredios();
   else if(t==="parcelamentos")m.innerHTML=viewParc();else if(t==="correcoes")m.innerHTML=viewCorr();else if(t==="creditos-debitos")m.innerHTML=viewLanc();else if(t==="auditagem")m.innerHTML=viewAud();else m.innerHTML=viewConfig();
   if(t==="creditos-debitos"&&S.ui.cd.focus){const r=document.getElementById("cd_"+S.ui.cd.focus);if(r)r.scrollIntoView({block:"center"})}
   if(t==="parcelamentos"&&S.ui.pa.focus){const r=document.getElementById("pa_"+S.ui.pa.focus);if(r)r.scrollIntoView({block:"center"})}
@@ -606,6 +609,119 @@ async function importPredios(file){
 }
 function predExportData(){const c=S.ui.pr.comp;return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","REGIAO","TOTAL FATURAS","CORRIGIDOS","QTD CORREÇÕES","DIFERENÇA CORREÇÕES","PARCELAMENTOS","PARCELAS","OUTROS DEBITOS","QTD DEBITOS","OUTROS CREDITOS","QTD CREDITOS","TOTAL"],
   rows:predRows().map(r=>[String(c),r.cod,r.municipio,r.reg,r.fat,r.corrV,r.corr,r.corrD,r.parc,r.info,r.deb,r.nDeb,r.cred,r.nCred,r.total])}}
+
+/* ============ ABA CIP ============ */
+const r2=v=>Math.round((Number(v)||0)*100)/100;
+const CIPF=[["encontro","Encontro de contas"],["vlrArr","Vlr arr."],["pda","PDA"],["valorTotalIp","Valor total IP"],["saldo","Saldo esperado"]];
+function cipFromIP(comp){const o={};
+  (S.ip[comp]?.rows||[]).forEach(r=>{const k=ipKey(r);if(!k)return;
+    const g=o[k]??={cod:k,nome:r.nome,encontro:[],vlrArr:0,pda:0,valorTotalIp:0,saldo:0};
+    const e=String(r.encontro||"").trim();if(e&&!g.encontro.includes(e))g.encontro.push(e);
+    g.vlrArr+=r.vlrArr||0;g.pda+=r.pda||0;g.valorTotalIp+=r.valorTotalIp||0;g.saldo+=r.saldo||0});
+  Object.values(o).forEach(g=>{g.encontro=g.encontro.join(" / ");["vlrArr","pda","valorTotalIp","saldo"].forEach(k=>g[k]=r2(g[k]))});
+  return o}
+function subCip(){
+  const c=S.ui.ci.comp;if(!S.db||!c||S.cipComp===c)return;
+  if(S.cipUnsub){try{S.cipUnsub()}catch(e){}}
+  S.cipComp=c;S.cipDocs={};
+  S.cipUnsub=S.db.collection("cip").where("comp","==",c).onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.cod]=x});S.cipDocs=o;render();},e=>banner("Erro ao ler CIP: "+(e?.message||e)));
+}
+const cipDif=d=>d.depositado==null?null:r2(d.depositado-(d.saldo||0));
+function cipRows(){
+  const f=S.ui.ci,c=String(f.comp),q=norm(f.q);
+  if(S.db&&S.cipLoaded&&!S.cipComps[c])return[];
+  let rows=Object.values(S.cipDocs).map(d=>{const m=munOf(d.cod);return{...d,municipio:m?.municipio||d.nome||d.cod,reg:m?.reg||"",dif:cipDif(d)}});
+  rows=rows.filter(r=>(!f.reg||r.reg===f.reg)&&(!q||norm(r.municipio+" "+r.cod).includes(q))&&
+    (!f.sit||(f.sit==="pend"?r.depositado==null:f.sit==="dif"?(r.dif!=null&&r.dif!==0):(r.dif===0))));
+  rows.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
+  return rows}
+function viewCip(){
+  if(!S.loaded.mun)return`<div class="empty">Carregando…</div>`;
+  const f=S.ui.ci;if(!f.comp){const cs=Object.keys(S.cipComps).sort(),ic=Object.keys(S.ip).sort();f.comp=cs.length?cs[cs.length-1]:ic.length?ic[ic.length-1]:String(nowComp());subCip();}
+  const rows=cipRows(),ed=can("editar")&&!!S.db,meta=S.cipComps[f.comp];resolveNames(Object.values(S.cipComps).flatMap(x=>[x.criadoPor,x.atualizadoPor]).filter(Boolean));
+  const sum=k=>r2(rows.reduce((s,r)=>s+(r[k]||0),0));
+  const totDep=r2(rows.reduce((s,r)=>s+(r.depositado||0),0)),totDif=r2(rows.reduce((s,r)=>s+(r.dif||0),0)),pend=rows.filter(r=>r.depositado==null).length,nDif=rows.filter(r=>r.dif!=null&&r.dif!==0).length;
+  const abertas=Object.keys(S.cipComps).sort().reverse();
+  let h=`<div class="bar">
+   ${abertas.length?`<label>Competências criadas<select id="ciOpen">${opts(abertas,meta?String(f.comp):"","—")}</select></label>`:""}
+   <label>Competência<span style="display:flex;gap:4px"><button class="btn sm" id="ciPrev">‹</button><input type="text" id="ciComp" value="${esc(f.comp)}" style="width:90px;text-align:center"><button class="btn sm" id="ciNext">›</button></span></label>
+   <label>Região<select id="ciReg">${opts(uniq(S.mun.map(m=>m.reg)),f.reg)}</select></label>
+   <label>Situação<select id="ciSit"><option value="">Todas</option><option value="pend"${f.sit==="pend"?" selected":""}>Sem depósito informado</option><option value="dif"${f.sit==="dif"?" selected":""}>Com diferença</option><option value="ok"${f.sit==="ok"?" selected":""}>Conferidos</option></select></label>
+   <label>Busca<input type="text" id="ciQ" value="${esc(f.q)}" placeholder="Município ou código"></label>
+   <span class="sp"></span>
+   ${ed?`<button class="btn pri" id="ciNew">Criar competência</button>${meta?`<button class="btn" id="ciUpd">Atualizar competência</button>`:""}`:""}
+   <button class="btn" data-print="ci">🖨 Imprimir</button>${S.dl?`<button class="btn" id="ciCsv">Exportar CSV</button><button class="btn" id="ciXls">Exportar XLSX</button>`:""}
+  </div>
+  <div class="kpis">
+   <div class="kpi"><span>Saldo esperado</span><b>${fm(sum("saldo"))}</b></div>
+   <div class="kpi"><span>Depositado</span><b>${fm(totDep)}</b> <span class="sub">${pend} sem depósito informado</span></div>
+   <div class="kpi"><span>Diferença</span><b class="${totDif<0?"neg":""}">${fm(totDif)}</b> <span class="sub">${nDif} município(s) com diferença</span></div>
+  </div>
+  ${S.cipLoaded&&!meta?`<div class="note warn" style="margin-bottom:10px">A competência <b>${esc(f.comp)}</b> ainda não foi criada em CIP.${ed?` Use <b>Criar competência</b> para coletar os dados da aba IP.`:""}</div>`:
+    meta?`<div class="sub" style="margin-bottom:4px">Competência criada em ${dt(meta.criadoEm)} por ${esc(nameOf(meta.criadoPor))} · ${meta.municipios} municípios${meta.atualizadoEm?` · última atualização em ${dt(meta.atualizadoEm)} por ${esc(nameOf(meta.atualizadoPor))}`:""}</div>`:""}
+  <div class="sub" style="margin-bottom:6px">Dados coletados da aba IP, somados por município. Diferença = depositado − saldo esperado. O botão <b>=</b> confirma que o depositado é igual ao saldo esperado e preenche o campo.${ed?" Digite o valor depositado; salva ao sair do campo.":""}</div>
+  <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th>Encontro de contas</th><th class="num">Vlr arr.</th><th class="num">PDA</th><th class="num">Valor total IP</th><th class="num">Saldo esperado</th>${ed?'<th style="text-align:center;width:44px"></th>':""}<th class="num">Depositado</th><th class="num">Diferença</th></tr></thead><tbody>`;
+  h+=rows.map(r=>{const dif=r.dif;
+    return`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.encontro||"")}</td><td class="num">${fm(r.vlrArr)}</td><td class="num${r.pda?" neg":""}">${fm(r.pda)}</td><td class="num">${fm(r.valorTotalIp)}</td><td class="num"><b>${fm(r.saldo)}</b></td>
+    ${ed?`<td style="text-align:center"><button class="btn sm${dif===0?" pri":""}" data-cieq="${esc(r.cod)}" title="${dif===0?"Conferido: depositado igual ao saldo esperado":"Confirmar: depositado igual ao saldo esperado"}">=</button></td>`:""}
+    <td class="num">${ed?`<input class="cell" data-cip="${esc(r.cod)}" id="ci_${esc(r.cod)}" value="${r.depositado==null?"":esc(N2.format(r.depositado))}" placeholder="0,00">`:r.depositado==null?'<span class="zero">—</span>':fm(r.depositado)}</td>
+    <td class="num">${dif==null?'<span class="zero">—</span>':dif===0?'<span class="pos">✓ confere</span>':`<span class="${dif<0?"neg":"pos"}">${dif>0?"+":""}${fm(dif)}</span>`}</td></tr>`}).join("")||`<tr><td colspan="${ed?10:9}" class="empty">${S.db&&S.cipLoaded&&!meta?`Competência ${esc(f.comp)} não criada — sem registros. Use “Criar competência”.`:"Nenhum município com esses filtros."}</td></tr>`;
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num">${fm(sum("vlrArr"))}</td><td class="num">${fm(sum("pda"))}</td><td class="num">${fm(sum("valorTotalIp"))}</td><td class="num">${fm(sum("saldo"))}</td>${ed?"<td></td>":""}<td class="num">${fm(totDep)}</td><td class="num">${fm(totDif)}</td></tr></tfoot></table></div></div>`;
+  return h}
+function cipExportData(){const c=S.ui.ci.comp;return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","ENCONTRO DE CONTAS","VLR ARR","PDA","VALOR TOTAL IP","SALDO ESPERADO","DEPOSITADO","DIFERENÇA"],
+  rows:cipRows().map(r=>[String(c),r.cod,r.municipio,r.encontro||"",r.vlrArr,r.pda,r.valorTotalIp,r.saldo,r.depositado==null?"":r.depositado,r.dif==null?"":r.dif])}}
+function sugestaoCompCip(){const ic=Object.keys(S.ip).sort();const livres=ic.filter(c=>!S.cipComps[c]);return livres.length?livres[livres.length-1]:(ic.length?ic[ic.length-1]:String(nowComp()))}
+function criarCompCip(){
+  if(!can("editar")||!S.db)return;
+  const sug=sugestaoCompCip();
+  const info=c=>{if(!compOk(c))return`<span class="err">Competência deve ser AAAACC (ex.: 202609).</span>`;
+    if(S.cipComps[c])return`<div class="note warn">A competência <b>${esc(c)}</b> já foi criada em ${dt(S.cipComps[c].criadoEm)}. Para trazer dados novos, use <b>Atualizar competência</b>.</div>`;
+    if(!S.ip[c])return`<div class="note warn">Não há dados de IP para a competência <b>${esc(c)}</b>. Importe as planilhas na aba IP antes.</div>`;
+    const g=Object.values(cipFromIP(c));
+    return`<div class="note">Serão coletados da aba IP os dados de <b>${g.length}</b> municípios da competência <b>${esc(c)}</b>.<br>Saldo esperado total: <b>${fm(r2(g.reduce((s,x)=>s+x.saldo,0)))}</b> · PDA total: <b>${fm(r2(g.reduce((s,x)=>s+x.pda,0)))}</b>.</div>`};
+  modal({title:"Criar competência em CIP",body:`<label>Competência (AAAACC)<input type="text" id="ncComp" data-req value="${esc(sug)}" style="width:140px"></label>
+    <div class="sub">Sugestão: competência mais recente de IP ainda não criada em CIP.</div>
+    <div id="ncInfo">${info(String(sug))}</div><div class="err" id="ncErr"></div>`,ok:"Criar competência",onOk:async()=>{
+    const c=$("#ncComp").value.replace(/\D/g,""),e=t=>{$("#ncErr").textContent=t;return false};
+    if(!compOk(c))return e("Competência inválida.");if(S.cipComps[c])return e("Essa competência já foi criada.");if(!S.ip[c])return e("Não há dados de IP para essa competência.");
+    const g=Object.values(cipFromIP(c));if(!g.length)return e("A competência de IP não tem municípios.");const now=Date.now();
+    for(let i=0;i<g.length;i+=8){$("#ncErr").textContent=`Criando registros… ${Math.min(i+8,g.length)}/${g.length}`;
+      await Promise.all(g.slice(i,i+8).map(x=>S.db.doc(`cip/${c}_${x.cod}`).set({comp:c,cod:x.cod,nome:x.nome,encontro:x.encontro,vlrArr:x.vlrArr,pda:x.pda,valorTotalIp:x.valorTotalIp,saldo:x.saldo,depositado:null,em:now,por:S.me.id||""})))}
+    await S.db.doc("cip_comps/"+c).set({comp:c,criadoEm:now,criadoPor:S.me.id||"",municipios:g.length,saldo:r2(g.reduce((s,x)=>s+x.saldo,0))});
+    audit("CIP","Criar competência","Competência "+c,null,{municipios:g.length,saldoEsperado:r2(g.reduce((s,x)=>s+x.saldo,0))});
+    S.ui.ci.comp=c;S.ui.ci.userSet=true;subCip();toast(`Competência ${c} criada: ${g.length} municípios`);
+  }});
+  $("#ncComp").addEventListener("input",ev=>{$("#ncInfo").innerHTML=info(ev.target.value.replace(/\D/g,""))});
+}
+function atualizarCompCip(){
+  if(!can("editar")||!S.db)return;const c=String(S.ui.ci.comp);if(!S.cipComps[c])return;
+  if(!S.ip[c])return modalMsg("Sem dados em IP",`Não há dados de IP para a competência <b>${esc(c)}</b>.`);
+  const ip=cipFromIP(c),cur=S.cipDocs,novos=[],alt=[];
+  Object.values(ip).forEach(x=>{const d=cur[x.cod];if(!d){novos.push(x);return}
+    const ch=CIPF.filter(([k])=>k==="encontro"?String(d[k]||"")!==x[k]:r2(d[k])!==x[k]);if(ch.length)alt.push({x,d,ch})});
+  const sem=Object.keys(cur).filter(k=>!ip[k]);
+  if(!novos.length&&!alt.length)return modalMsg("Competência atualizada",`Nenhum dado novo em IP para a competência <b>${esc(c)}</b>${sem.length?`.<br><span class="sub">${sem.length} município(s) da CIP não constam mais em IP e foram mantidos.</span>`:"."}`);
+  const nm=x=>munOf(x.cod)?.municipio||x.nome||x.cod,v=(k,o)=>k==="encontro"?esc(o||"—"):fm(o);
+  modal({wide:true,title:"Atualizar competência "+c,ok:`Atualizar ${novos.length+alt.length} município(s)`,body:`<div class="note">Encontrados dados novos ou alterados em IP. Os valores <b>depositados</b> já informados são mantidos.</div>
+   <div style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="g"><thead><tr><th>Município</th><th>Situação</th><th>Alterações (CIP atual → IP)</th></tr></thead><tbody>
+   ${novos.map(x=>`<tr><td>${esc(nm(x))}</td><td><span class="badge ok">novo</span></td><td>Saldo esperado ${fm(x.saldo)} · Valor total IP ${fm(x.valorTotalIp)}</td></tr>`).join("")}
+   ${alt.map(({x,d,ch})=>`<tr><td>${esc(nm(x))}</td><td><span class="badge warn">alterado</span></td><td style="white-space:normal">${ch.map(([k,l])=>`${esc(l)}: ${v(k,d[k])} → <b>${v(k,x[k])}</b>`).join(" · ")}</td></tr>`).join("")}</tbody></table></div>
+   ${sem.length?`<div class="sub" style="margin-top:6px">${sem.length} município(s) da CIP não constam em IP e serão mantidos.</div>`:""}<div class="err" id="ncErr"></div>`,
+   onOk:async()=>{const now=Date.now(),todo=[...novos.map(x=>({x,d:null})),...alt.map(a=>({x:a.x,d:a.d}))];
+    for(let i=0;i<todo.length;i+=8){$("#ncErr").textContent=`Atualizando… ${Math.min(i+8,todo.length)}/${todo.length}`;
+      await Promise.all(todo.slice(i,i+8).map(({x,d})=>S.db.doc(`cip/${c}_${x.cod}`).set({comp:c,cod:x.cod,nome:x.nome,encontro:x.encontro,vlrArr:x.vlrArr,pda:x.pda,valorTotalIp:x.valorTotalIp,saldo:x.saldo,depositado:d?d.depositado??null:null,em:now,por:S.me.id||""})))}
+    await S.db.doc("cip_comps/"+c).set({...S.cipComps[c],municipios:Object.keys(ip).length+sem.length,atualizadoEm:now,atualizadoPor:S.me.id||""});
+    audit("CIP","Atualizar competência","Competência "+c,null,{novos:novos.length,alterados:alt.length});
+    alt.forEach(({x,d,ch})=>audit("CIP","Dados alterados em IP",`${nm(x)} · ${c}`,Object.fromEntries(ch.map(([k,l])=>[l,d[k]])),Object.fromEntries(ch.map(([k,l])=>[l,x[k]]))));
+    toast(`Competência ${c} atualizada: ${novos.length} novo(s), ${alt.length} alterado(s)`)}});
+}
+async function saveCip(cod,raw,eq){
+  const c=String(S.ui.ci.comp),d=S.cipDocs[cod];if(!d)return;
+  const s=String(raw??"").trim(),nv=eq?r2(d.saldo):s===""?null:r2(parseBR(s));
+  if((d.depositado??null)===nv)return;
+  const doc={...d,depositado:nv,em:Date.now(),por:S.me.id||""};S.cipDocs[cod]=doc;render();
+  try{await S.db.doc(`cip/${c}_${cod}`).set(doc);auditChange("CIP",eq?"Depositado confirmado = saldo esperado":"Edição",`${munOf(cod)?.municipio||d.nome||cod} · ${c}`,{depositado:d.depositado??null},{depositado:nv})}catch(e){toast("Erro ao salvar: "+(e?.message||e))}
+}
 
 /* ============ ABA PARCELAMENTOS ============ */
 function parcRows(){const f=S.ui.pa,q=norm(f.q);
@@ -929,6 +1045,7 @@ async function savePrintCfg(k,cols){const old=Array.isArray(S.printCfg[k])&&S.pr
 const PRINT={
   ip:{t:()=>"IP"+(S.ui.ip.comp?" · competência "+S.ui.ip.comp:" · todas as competências"),ui:"ip",reset:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:""},data:()=>ipExportData(),fn:"IP"},
   pr:{t:()=>"PP · competência "+S.ui.pr.comp,ui:"pr",reset:{q:"",reg:"",cigip:"",only:false},data:()=>predExportData(),fn:"PP",note:"A competência selecionada é mantida."},
+  ci:{t:()=>"CIP · competência "+S.ui.ci.comp,ui:"ci",reset:{q:"",reg:"",sit:""},data:()=>cipExportData(),fn:"CIP",note:"A competência selecionada é mantida."},
   pa:{t:()=>"Parcelamentos",ui:"pa",reset:{tipo:"",st:"",q:""},data:()=>parcExport(),fn:"PARCELAMENTOS"},
   co:{t:()=>"PP Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
   cd:{t:()=>"Créditos/Débitos",ui:"cd",reset:{comp:"",tipo:"",q:""},data:()=>lancExport(),fn:"CREDITOS_DEBITOS"},
@@ -1108,7 +1225,10 @@ const M=$("#main");
 M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   const map={fComp:"comp",fResp:"resp",fEnc:"enc",fAn:"an",fReg:"reg",fCig:"cigip"};
   if(map[id]){f[map[id]]=t.value;f.page=0;render();return}
-  if(id==="prOpen"){if(t.value){S.ui.pr.comp=Number(t.value);S.ui.pr.userSet=true;subPredios();render()}}
+  if(id==="ciOpen"){if(t.value){S.ui.ci.comp=t.value;S.ui.ci.userSet=true;subCip();render()}}
+  else if(id==="ciReg"){S.ui.ci.reg=t.value;render()}else if(id==="ciSit"){S.ui.ci.sit=t.value;render()}
+  else if(id==="ciComp"){const v=t.value.replace(/\D/g,"");if(compOk(v)){S.ui.ci.comp=v;S.ui.ci.userSet=true;subCip();render()}else{toast("Competência deve ser AAAACC (ex.: 202609)");t.value=S.ui.ci.comp}}
+  else if(id==="prOpen"){if(t.value){S.ui.pr.comp=Number(t.value);S.ui.pr.userSet=true;subPredios();render()}}
   else if(id==="prReg"){p.reg=t.value;render()}else if(id==="prCig"){p.cigip=t.value;render()}else if(id==="prOnly"){p.only=t.checked;render()}
   else if(id==="prComp"){const v=t.value.replace(/\D/g,"");if(compOk(v)){p.comp=Number(v);p.userSet=true;subPredios();render()}else{toast("Competência deve ser AAAACC (ex.: 202610)");t.value=p.comp}}
   else if(["auDe","auAte","auUser","auAba","auAcao"].includes(id)){S.ui.au[{auDe:"de",auAte:"ate",auUser:"user",auAba:"aba",auAcao:"acao"}[id]]=t.value;render()}
@@ -1128,12 +1248,12 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(t.dataset.perf){const u=t.dataset.perf,old=S.perfis[u];if(u===S.me.id){toast("Você não pode alterar o próprio perfil");render();return}S.db.doc("perfis/"+u).set({uid:u,perfil:t.value,em:Date.now()}).then(()=>{audit("Configurações","Alteração de perfil","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:PERFIS[t.value]},u);toast("Perfil atualizado")},er=>toast("Erro: "+(er?.message||er)))}
 });
 M.addEventListener("input",e=>{const t=e.target;
-  if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
+  if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="ciQ"){S.ui.ci.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
   else if(t.id==="uSearch")userSearch(t.value);
   else if(t.id==="uFiltro"){(S.ui.usr||(S.ui.usr={q:"",perfil:""})).q=t.value;render()}
   else if(t.classList.contains("cell"))t.classList.add("dirty");
 });
-M.addEventListener("focusout",e=>{const t=e.target;if(t.classList?.contains("cell")&&t.classList.contains("dirty"))savePredio(t.dataset.cod,t.dataset.f,t.value)});
+M.addEventListener("focusout",e=>{const t=e.target;if(t.classList?.contains("cell")&&t.classList.contains("dirty")){if(t.dataset.cip)saveCip(t.dataset.cip,t.value);else savePredio(t.dataset.cod,t.dataset.f,t.value)}});
 M.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("cell"))e.target.blur()});
 M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data-hit]");if(!t)return;const id=t.id;
   if(t.tagName==="TH"&&t.dataset.k){const f=S.ui.ip;f.dir=f.sort===t.dataset.k?-f.dir:1;f.sort=t.dataset.k;render();return}
@@ -1159,6 +1279,11 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="ipCopy"||id==="prCopy"){const d=id==="ipCopy"?ipExportData():predExportData();const txt=[d.cols,...d.rows.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):v))].map(r=>r.join("\t")).join("\n");
     try{await navigator.clipboard.writeText(txt);toast("Tabela copiada — cole no Excel/Sheets")}catch(er){toast("Não foi possível copiar")}}
   else if(id==="prNew")novaCompPP();
+  else if(id==="ciNew")criarCompCip();else if(id==="ciUpd")atualizarCompCip();
+  else if(id==="ciPrev"||id==="ciNext"){S.ui.ci.userSet=true;S.ui.ci.comp=String(addMonths(Number(S.ui.ci.comp),id==="ciPrev"?-1:1));subCip();render()}
+  else if(id==="ciCsv"){const d=cipExportData();save(`CIP_${S.ui.ci.comp}.csv`,toCSV(d.cols,d.rows))}
+  else if(id==="ciXls"){const d=cipExportData();save(`CIP_${S.ui.ci.comp}.xlsx`,xlsxBlob([["CIP",d.cols,d.rows]]))}
+  else if(t.dataset.cieq){saveCip(t.dataset.cieq,"",true)}
   else if(id==="cPrev"||id==="cNext"){S.ui.pr.userSet=true;S.ui.pr.comp=addMonths(Number(S.ui.pr.comp),id==="cPrev"?-1:1);subPredios();render()}
   else if(id==="paNew")parcForm();
   else if(t.dataset.edit)parcForm(S.parc.find(p=>p.id===t.dataset.edit));

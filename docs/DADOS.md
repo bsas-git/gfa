@@ -19,3 +19,6 @@ Documentos JSON por caminho. Valores monetários em número (reais).
 | `auditoria/{userId}/ev/{dia}-{sessão}-{parte}` | `{events:[{tipo:"sessao"|"dados", evento|aba/acao/ref/antigo/novo, uid, perfil, em, sess, disp}]}` |
 
 IDs de usuário são opacos (vindos da plataforma); nomes são resolvidos na exibição.
+
+- `cip_comps/{comp}`: {comp, criadoEm, criadoPor, municipios, saldo, atualizadoEm?, atualizadoPor?}
+- `cip/{comp}_{cod}`: {comp, cod, nome, encontro, vlrArr, pda, valorTotalIp, saldo, depositado (número ou null), em, por} — snapshot da aba IP, somado por município.

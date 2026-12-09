@@ -75,3 +75,7 @@ A versão local é a mesma aplicação com um adaptador (`local/local-shim.js`) 
 - **Perfis e senhas** funcionam como na versão Claude, mas sem controle de acesso real (qualquer pessoa troca de usuário na barra) — uso apenas para testes.
 - **Fora do Claude** (`*.github.io`, `file://`, `localhost`) o `index.html` da raiz carrega `local/local-shim.js` automaticamente — funciona com o Pages publicando a branch `main` (raiz). Dentro do Claude nada muda.
 - **GitHub Pages:** alternativamente, o workflow `.github/workflows/pages.yml` gera o build em todo push para `main`/`homologacao` e publica a partir de `main`. Ative uma vez em *Settings → Pages → Build and deployment → Source: GitHub Actions*. Atenção: em repositório privado o Pages exige plano pago, e o site publicado fica acessível a quem tiver o endereço (o código é público, os dados não — continuam no navegador).
+
+## Aba CIP
+
+Criar competência coleta da aba IP (por município, somando as linhas): encontro de contas, VLR ARR, PDA, VALOR TOTAL IP e SALDO (exibido como SALDO ESPERADO). A competência precisa existir em IP. **Atualizar competência** compara a CIP com o IP atual e lista municípios novos ou alterados; ao confirmar, mantém os valores depositados. Coluna DEPOSITADO é digitada; o botão **=** preenche com o saldo esperado; DIFERENÇA = depositado − saldo esperado.
