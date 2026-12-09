@@ -79,3 +79,6 @@ A versão local é a mesma aplicação com um adaptador (`local/local-shim.js`) 
 ## Aba CIP
 
 Criar competência coleta da aba IP (por município, somando as linhas): encontro de contas, VLR ARR, PDA, VALOR TOTAL IP e SALDO (exibido como SALDO ESPERADO). A competência precisa existir em IP. **Atualizar competência** compara a CIP com o IP atual e lista municípios novos ou alterados; ao confirmar, mantém os valores depositados. Coluna DEPOSITADO é digitada; o botão **=** preenche com o saldo esperado; DIFERENÇA = depositado − saldo esperado.
+
+- **IP · Novo registro:** inclusão manual com validação (competência AAAACC, município da lista, conta contrato, valores numéricos, conta duplicada no mesmo município/competência). O registro é acrescentado e marcado como inclusão manual.
+- **CIP:** valores negativos em vermelho; linhas com saldo negativo não têm o botão `=`.

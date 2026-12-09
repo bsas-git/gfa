@@ -35,8 +35,8 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
   <h1>GFA</h1>
   <nav class="tabs" id="tabs">
     <a href="#ip" data-t="ip">IP</a>
-    <a href="#cip" data-t="cip">CIP</a>
     <a href="#predios" data-t="predios">PP</a>
+    <a href="#cip" data-t="cip">CIP</a>
     <a href="#correcoes" data-t="correcoes">PP Correções</a>
     <a href="#parcelamentos" data-t="parcelamentos">Parcelamentos</a>
     <a href="#creditos-debitos" data-t="creditos-debitos">Créditos/Débitos</a>
@@ -357,7 +357,7 @@ function viewIP(){
    <label>Ativo<select id="fCig">${opts(["SIM","NÃO"],f.cigip)}</select></label>
    <label>Busca<input type="text" id="fQ" placeholder="Município, parceiro, conta…" value="${esc(f.q)}"></label>
    <button class="btn" id="fClr">Limpar</button><span class="sp"></span>
-   ${can("importar")?`<button class="btn pri" id="ipImp">Importar planilhas / CSV</button>`:""}
+   ${can("importar")&&S.db?`<button class="btn" id="ipNew">Novo registro</button>`:""}${can("importar")?`<button class="btn pri" id="ipImp">Importar planilhas / CSV</button>`:""}
    <button class="btn" data-print="ip">🖨 Imprimir</button>${S.dl?`<button class="btn" id="ipCsv">Exportar CSV</button><button class="btn" id="ipXls">Exportar XLSX</button>`:`<button class="btn" id="ipCopy">Copiar tabela</button>`}
   </div>`;
   if(!comps.length)return h+`<div class="card empty">Nenhuma competência importada ainda.${can("importar")?" Use <b>Importar planilhas / CSV</b> para carregar um ou mais arquivos do convênio (ex.: CONVENIO CIP EQTL AL 09.2026).":""}</div><input type="file" id="ipFile" accept=".xlsx,.xls,.csv" multiple hidden>`;
@@ -465,6 +465,58 @@ async function importIP(files){
     }
     S.ui.ip.comp=comps[comps.length-1];toast(`${rowsAll.length} linhas importadas${conf.length?` (${conf.length} município(s) substituído(s))`:""}`);render();
   }});
+}
+
+/* --- inclusão manual de registro em IP (com validação antes de salvar) --- */
+const numOk=s=>{s=String(s??"").trim();return s===""||/^-?\s*(R\$)?\s*-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\s*(R\$)?\s*-?\d+(,\d+)?$|^-?\d+\.\d+$/.test(s)};
+function novoRegistroIP(){
+  if(!can("importar")||!S.db)return;
+  const comp0=S.ui.ip.comp||Object.keys(S.ip).sort().pop()||String(nowComp());
+  const muns=[...S.mun].sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
+  const allRows=Object.values(S.ip).flatMap(d=>d.rows||[]);
+  const dl=(id,k)=>`<datalist id="${id}">${uniq(allRows.map(r=>r[k])).map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
+  const T=(id,lab,opt={})=>`<label>${lab}${opt.req?"":""}<input type="text" id="n_${id}"${opt.req?" data-req":""}${opt.list?` list="dl_${id}"`:""}${opt.ph?` placeholder="${opt.ph}"`:""} autocomplete="off"></label>`;
+  modal({wide:true,title:"Novo registro de IP",ok:"Validar e salvar",body:`
+   <div class="row"><label>Competência (AAAACC)<input type="text" id="n_comp" data-req value="${esc(comp0)}"></label>
+    <label>Município<select id="n_mun" data-req><option value="">Selecione…</option>${muns.map(m=>`<option value="${esc(m.cod)}">${esc(m.municipio)} (${esc(m.cod)})</option>`).join("")}</select></label></div>
+   <div class="row">${T("conta","Conta contrato",{req:1})}${T("nome","Nome",{ph:"padrão: nome do município"})}</div>
+   <div class="row">${T("encontro","Encontro de contas",{list:1})}${T("responsavel","Responsável",{list:1})}</div>
+   <div class="row">${T("qtdFat","Qtd clientes faturados",{ph:"0"})}${T("vlrFat","Vlr faturado (R$)",{ph:"0,00"})}</div>
+   <div class="row">${T("qtdArr","Qtd clientes arr.",{ph:"0"})}${T("vlrArr","Vlr arr. (R$)",{ph:"0,00"})}</div>
+   <div class="row">${T("taxaCip","Taxa CIP",{ph:"0,0000"})}${T("arrTaxaCip","Arr taxa CIP (R$)",{ph:"0,00"})}</div>
+   <div class="row">${T("consumoIp","Consumo faturado IP",{ph:"0,00"})}${T("valorFatIp","Valor faturado IP (R$)",{ph:"0,00"})}</div>
+   <div class="row">${T("pda","PDA (R$)",{ph:"0,00"})}${T("valorTotalIp","Valor total IP (R$)",{req:1,ph:"0,00"})}</div>
+   <div class="row">${T("saldo","Saldo (R$)",{req:1,ph:"0,00"})}${T("analise","Análise",{list:1})}</div>
+   ${dl("dl_encontro","encontro").replace('id="dl_dl_encontro"','id="dl_encontro"')}${dl("dl_responsavel","responsavel").replace('id="dl_dl_responsavel"','id="dl_responsavel"')}${dl("dl_analise","analise").replace('id="dl_dl_analise"','id="dl_analise"')}
+   <div id="n_info"></div><div class="err" id="n_err"></div>`,
+   onOk:async()=>{
+    const g=id=>$("#n_"+id).value.trim(),e=t=>{$("#n_err").textContent=t;return false};
+    const comp=g("comp").replace(/\D/g,""),cod=g("mun"),conta=g("conta");
+    if(!compOk(comp))return e("Competência deve ser AAAACC (ex.: 202609).");
+    if(!cod)return e("Selecione o município.");
+    const mu=munOf(cod);if(!mu)return e("Município não encontrado na lista.");
+    if(!conta)return e("Informe a conta contrato.");
+    const intF=["qtdFat","qtdArr"],numF=["vlrFat","vlrArr","taxaCip","arrTaxaCip","consumoIp","valorFatIp","pda","valorTotalIp","saldo"];
+    for(const k of numF){if(!numOk(g(k)))return e(`Valor inválido em “${IPCOLS.find(c=>c[1]===k)[0]}”. Use o formato 1.234,56.`)}
+    for(const k of intF){if(!/^\d*$/.test(g(k)))return e(`“${IPCOLS.find(c=>c[1]===k)[0]}” deve ser um número inteiro.`)}
+    if(g("valorTotalIp")==="")return e("Informe o valor total de IP.");
+    if(g("saldo")==="")return e("Informe o saldo.");
+    const old=S.ip[comp];
+    if((old?.rows||[]).some(r=>ipKey(r)===cod&&String(r.conta).trim()===conta))return e("Já existe registro desse município com essa conta contrato nesta competência.");
+    const o={};IPCOLS.forEach(([,k,t])=>{o[k]=t==="t"?"":0});
+    o.comp=comp;o.parceiro=cod;o.nome=g("nome")||mu.municipio;o.conta=conta;o.encontro=g("encontro");o.responsavel=g("responsavel");o.analise=g("analise").toUpperCase();
+    intF.forEach(k=>o[k]=Number(g(k)||0));numF.forEach(k=>o[k]=parseBR(g(k)));o.manual=true;
+    const nomes=new Set(String(old?.arquivo||"").split("; ").filter(Boolean));nomes.add("Inclusão manual");
+    const doc={comp,rows:[...(old?.rows||[]),o],arquivo:[...nomes].join("; "),em:Date.now(),por:S.me.id||""};
+    await S.db.doc("ip/"+comp).set(doc);
+    audit("IP","Inclusão de registro",`${mu.municipio} · ${comp} · conta ${conta}`,null,{valorTotalIp:o.valorTotalIp,saldo:o.saldo,pda:o.pda,vlrArr:o.vlrArr});
+    S.ui.ip.comp=comp;toast(`Registro incluído em ${mu.municipio} (${comp})`);
+  }});
+  const upd=()=>{const c=$("#n_comp").value.replace(/\D/g,""),m=$("#n_mun").value;let h="";
+    if(compOk(c)&&!S.ip[c])h=`<div class="note warn">A competência <b>${esc(c)}</b> ainda não existe em IP: ela será criada com este registro.</div>`;
+    else if(compOk(c)&&m){const n=(S.ip[c]?.rows||[]).filter(r=>ipKey(r)===m).length;if(n)h=`<div class="note">Este município já tem <b>${n}</b> registro(s) em ${esc(c)}; o novo será acrescentado (não substitui).</div>`}
+    $("#n_info").innerHTML=h};
+  $("#n_comp").addEventListener("input",upd);$("#n_mun").addEventListener("change",()=>{const m=munOf($("#n_mun").value);if(m&&!$("#n_nome").value)$("#n_nome").placeholder=m.municipio;upd()});upd();
 }
 
 /* --- exportação --- */
@@ -635,6 +687,7 @@ function cipRows(){
     (!f.sit||(f.sit==="pend"?r.depositado==null:f.sit==="dif"?(r.dif!=null&&r.dif!==0):(r.dif===0))));
   rows.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
   return rows}
+const ng=v=>v<0?" neg":"";
 function viewCip(){
   if(!S.loaded.mun)return`<div class="empty">Carregando…</div>`;
   const f=S.ui.ci;if(!f.comp){const cs=Object.keys(S.cipComps).sort(),ic=Object.keys(S.ip).sort();f.comp=cs.length?cs[cs.length-1]:ic.length?ic[ic.length-1]:String(nowComp());subCip();}
@@ -653,8 +706,8 @@ function viewCip(){
    <button class="btn" data-print="ci">🖨 Imprimir</button>${S.dl?`<button class="btn" id="ciCsv">Exportar CSV</button><button class="btn" id="ciXls">Exportar XLSX</button>`:""}
   </div>
   <div class="kpis">
-   <div class="kpi"><span>Saldo esperado</span><b>${fm(sum("saldo"))}</b></div>
-   <div class="kpi"><span>Depositado</span><b>${fm(totDep)}</b> <span class="sub">${pend} sem depósito informado</span></div>
+   <div class="kpi"><span>Saldo esperado</span><b class="${sum("saldo")<0?"neg":""}">${fm(sum("saldo"))}</b></div>
+   <div class="kpi"><span>Depositado</span><b class="${totDep<0?"neg":""}">${fm(totDep)}</b> <span class="sub">${pend} sem depósito informado</span></div>
    <div class="kpi"><span>Diferença</span><b class="${totDif<0?"neg":""}">${fm(totDif)}</b> <span class="sub">${nDif} município(s) com diferença</span></div>
   </div>
   ${S.cipLoaded&&!meta?`<div class="note warn" style="margin-bottom:10px">A competência <b>${esc(f.comp)}</b> ainda não foi criada em CIP.${ed?` Use <b>Criar competência</b> para coletar os dados da aba IP.`:""}</div>`:
@@ -662,11 +715,11 @@ function viewCip(){
   <div class="sub" style="margin-bottom:6px">Dados coletados da aba IP, somados por município. Diferença = depositado − saldo esperado. O botão <b>=</b> confirma que o depositado é igual ao saldo esperado e preenche o campo.${ed?" Digite o valor depositado; salva ao sair do campo.":""}</div>
   <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th>Encontro de contas</th><th class="num">Vlr arr.</th><th class="num">PDA</th><th class="num">Valor total IP</th><th class="num">Saldo esperado</th>${ed?'<th style="text-align:center;width:44px"></th>':""}<th class="num">Depositado</th><th class="num">Diferença</th></tr></thead><tbody>`;
   h+=rows.map(r=>{const dif=r.dif;
-    return`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.encontro||"")}</td><td class="num">${fm(r.vlrArr)}</td><td class="num${r.pda?" neg":""}">${fm(r.pda)}</td><td class="num">${fm(r.valorTotalIp)}</td><td class="num"><b>${fm(r.saldo)}</b></td>
-    ${ed?`<td style="text-align:center"><button class="btn sm${dif===0?" pri":""}" data-cieq="${esc(r.cod)}" title="${dif===0?"Conferido: depositado igual ao saldo esperado":"Confirmar: depositado igual ao saldo esperado"}">=</button></td>`:""}
-    <td class="num">${ed?`<input class="cell" data-cip="${esc(r.cod)}" id="ci_${esc(r.cod)}" value="${r.depositado==null?"":esc(N2.format(r.depositado))}" placeholder="0,00">`:r.depositado==null?'<span class="zero">—</span>':fm(r.depositado)}</td>
+    return`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.encontro||"")}</td><td class="num${ng(r.vlrArr)}">${fm(r.vlrArr)}</td><td class="num${ng(r.pda)}">${fm(r.pda)}</td><td class="num${ng(r.valorTotalIp)}">${fm(r.valorTotalIp)}</td><td class="num${ng(r.saldo)}"><b>${fm(r.saldo)}</b></td>
+    ${ed?`<td style="text-align:center">${r.saldo<0?"":`<button class="btn sm${dif===0?" pri":""}" data-cieq="${esc(r.cod)}" title="${dif===0?"Conferido: depositado igual ao saldo esperado":"Confirmar: depositado igual ao saldo esperado"}">=</button>`}</td>`:""}
+    <td class="num">${ed?`<input class="cell${r.depositado<0?" neg":""}" data-cip="${esc(r.cod)}" id="ci_${esc(r.cod)}" value="${r.depositado==null?"":esc(N2.format(r.depositado))}" placeholder="0,00">`:r.depositado==null?'<span class="zero">—</span>':`<span class="${ng(r.depositado).trim()}">${fm(r.depositado)}</span>`}</td>
     <td class="num">${dif==null?'<span class="zero">—</span>':dif===0?'<span class="pos">✓ confere</span>':`<span class="${dif<0?"neg":"pos"}">${dif>0?"+":""}${fm(dif)}</span>`}</td></tr>`}).join("")||`<tr><td colspan="${ed?10:9}" class="empty">${S.db&&S.cipLoaded&&!meta?`Competência ${esc(f.comp)} não criada — sem registros. Use “Criar competência”.`:"Nenhum município com esses filtros."}</td></tr>`;
-  h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num">${fm(sum("vlrArr"))}</td><td class="num">${fm(sum("pda"))}</td><td class="num">${fm(sum("valorTotalIp"))}</td><td class="num">${fm(sum("saldo"))}</td>${ed?"<td></td>":""}<td class="num">${fm(totDep)}</td><td class="num">${fm(totDif)}</td></tr></tfoot></table></div></div>`;
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num${ng(sum("vlrArr"))}">${fm(sum("vlrArr"))}</td><td class="num${ng(sum("pda"))}">${fm(sum("pda"))}</td><td class="num${ng(sum("valorTotalIp"))}">${fm(sum("valorTotalIp"))}</td><td class="num${ng(sum("saldo"))}">${fm(sum("saldo"))}</td>${ed?"<td></td>":""}<td class="num${ng(totDep)}">${fm(totDep)}</td><td class="num${ng(totDif)}">${fm(totDif)}</td></tr></tfoot></table></div></div>`;
   return h}
 function cipExportData(){const c=S.ui.ci.comp;return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","ENCONTRO DE CONTAS","VLR ARR","PDA","VALOR TOTAL IP","SALDO ESPERADO","DEPOSITADO","DIFERENÇA"],
   rows:cipRows().map(r=>[String(c),r.cod,r.municipio,r.encontro||"",r.vlrArr,r.pda,r.valorTotalIp,r.saldo,r.depositado==null?"":r.depositado,r.dif==null?"":r.dif])}}
@@ -1279,7 +1332,7 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="ipCopy"||id==="prCopy"){const d=id==="ipCopy"?ipExportData():predExportData();const txt=[d.cols,...d.rows.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):v))].map(r=>r.join("\t")).join("\n");
     try{await navigator.clipboard.writeText(txt);toast("Tabela copiada — cole no Excel/Sheets")}catch(er){toast("Não foi possível copiar")}}
   else if(id==="prNew")novaCompPP();
-  else if(id==="ciNew")criarCompCip();else if(id==="ciUpd")atualizarCompCip();
+  else if(id==="ipNew")novoRegistroIP();else if(id==="ciNew")criarCompCip();else if(id==="ciUpd")atualizarCompCip();
   else if(id==="ciPrev"||id==="ciNext"){S.ui.ci.userSet=true;S.ui.ci.comp=String(addMonths(Number(S.ui.ci.comp),id==="ciPrev"?-1:1));subCip();render()}
   else if(id==="ciCsv"){const d=cipExportData();save(`CIP_${S.ui.ci.comp}.csv`,toCSV(d.cols,d.rows))}
   else if(id==="ciXls"){const d=cipExportData();save(`CIP_${S.ui.ci.comp}.xlsx`,xlsxBlob([["CIP",d.cols,d.rows]]))}
