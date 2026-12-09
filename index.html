@@ -86,6 +86,7 @@ table.g tbody tr:nth-child(even) td.stick{background:var(--row)}
 .sec-title h2{font-size:15px;margin:0}
 td input.cell{width:120px;text-align:right;padding:3px 6px;font-variant-numeric:tabular-nums}
 td input.cell.dirty{border-color:var(--warn)}
+td input.cell:disabled{opacity:.5;cursor:not-allowed;background:transparent}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.two{grid-template-columns:1fr}}
 .pad{padding:12px 14px}
 .subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
@@ -177,7 +178,7 @@ const S={db:null,user:null,dl:null,
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
   ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
       pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
-      pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},ci:{comp:"",q:"",reg:"",sit:""},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
+      pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},ci:{comp:"",q:"",reg:"",sit:"",enc:""},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
 const corrDe=(comp,cod)=>S.corr.filter(c=>String(c.comp)===String(comp)&&c.cod===cod);
 const comDe=id=>S.coment.filter(c=>c.corrId===id).sort((a,b)=>a.em-b.em);
 const fmo=v=>v==null||v===""?"—":fm(v);
@@ -683,7 +684,7 @@ function cipRows(){
   const f=S.ui.ci,c=String(f.comp),q=norm(f.q);
   if(S.db&&S.cipLoaded&&!S.cipComps[c])return[];
   let rows=Object.values(S.cipDocs).map(d=>{const m=munOf(d.cod);return{...d,municipio:m?.municipio||d.nome||d.cod,reg:m?.reg||"",dif:cipDif(d)}});
-  rows=rows.filter(r=>(!f.reg||r.reg===f.reg)&&(!q||norm(r.municipio+" "+r.cod).includes(q))&&
+  rows=rows.filter(r=>(!f.reg||r.reg===f.reg)&&(!f.enc||(r.encontro||"")===f.enc)&&(!q||norm(r.municipio+" "+r.cod).includes(q))&&
     (!f.sit||(f.sit==="pend"?r.depositado==null:f.sit==="dif"?(r.dif!=null&&r.dif!==0):(r.dif===0))));
   rows.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
   return rows}
@@ -699,6 +700,7 @@ function viewCip(){
    ${abertas.length?`<label>Competências criadas<select id="ciOpen">${opts(abertas,meta?String(f.comp):"","—")}</select></label>`:""}
    <label>Competência<span style="display:flex;gap:4px"><button class="btn sm" id="ciPrev">‹</button><input type="text" id="ciComp" value="${esc(f.comp)}" style="width:90px;text-align:center"><button class="btn sm" id="ciNext">›</button></span></label>
    <label>Região<select id="ciReg">${opts(uniq(S.mun.map(m=>m.reg)),f.reg)}</select></label>
+   <label>Encontro de contas<select id="ciEnc">${opts(uniq(Object.values(S.cipDocs).map(d=>d.encontro||"")),f.enc)}</select></label>
    <label>Situação<select id="ciSit"><option value="">Todas</option><option value="pend"${f.sit==="pend"?" selected":""}>Sem depósito informado</option><option value="dif"${f.sit==="dif"?" selected":""}>Com diferença</option><option value="ok"${f.sit==="ok"?" selected":""}>Conferidos</option></select></label>
    <label>Busca<input type="text" id="ciQ" value="${esc(f.q)}" placeholder="Município ou código"></label>
    <span class="sp"></span>
@@ -715,14 +717,14 @@ function viewCip(){
   <div class="sub" style="margin-bottom:6px">Dados coletados da aba IP, somados por município. Diferença = depositado − saldo esperado. O botão <b>=</b> confirma que o depositado é igual ao saldo esperado e preenche o campo.${ed?" Digite o valor depositado; salva ao sair do campo.":""}</div>
   <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Competência</th><th>Município</th><th>Encontro de contas</th><th class="num">Vlr arr.</th><th class="num">PDA</th><th class="num">Valor total IP</th><th class="num">Saldo esperado</th>${ed?'<th style="text-align:center;width:44px"></th>':""}<th class="num">Depositado</th><th class="num">Diferença</th></tr></thead><tbody>`;
   h+=rows.map(r=>{const dif=r.dif;
-    return`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)} <span class="sub">${esc(r.cod)}</span></td><td>${esc(r.encontro||"")}</td><td class="num${ng(r.vlrArr)}">${fm(r.vlrArr)}</td><td class="num${ng(r.pda)}">${fm(r.pda)}</td><td class="num${ng(r.valorTotalIp)}">${fm(r.valorTotalIp)}</td><td class="num${ng(r.saldo)}"><b>${fm(r.saldo)}</b></td>
+    return`<tr><td>${esc(f.comp)}</td><td>${esc(r.municipio)}</td><td>${esc(r.encontro||"")}</td><td class="num${ng(r.vlrArr)}">${fm(r.vlrArr)}</td><td class="num${ng(r.pda)}">${fm(r.pda)}</td><td class="num${ng(r.valorTotalIp)}">${fm(r.valorTotalIp)}</td><td class="num${ng(r.saldo)}"><b>${fm(r.saldo)}</b></td>
     ${ed?`<td style="text-align:center">${r.saldo<0?"":`<button class="btn sm${dif===0?" pri":""}" data-cieq="${esc(r.cod)}" title="${dif===0?"Conferido: depositado igual ao saldo esperado":"Confirmar: depositado igual ao saldo esperado"}">=</button>`}</td>`:""}
-    <td class="num">${ed?`<input class="cell${r.depositado<0?" neg":""}" data-cip="${esc(r.cod)}" id="ci_${esc(r.cod)}" value="${r.depositado==null?"":esc(N2.format(r.depositado))}" placeholder="0,00">`:r.depositado==null?'<span class="zero">—</span>':`<span class="${ng(r.depositado).trim()}">${fm(r.depositado)}</span>`}</td>
+    <td class="num">${ed?`<input class="cell${r.depositado<0?" neg":""}" data-cip="${esc(r.cod)}"${r.saldo<0?' disabled title="Saldo esperado negativo: depósito não informado"':""} id="ci_${esc(r.cod)}" value="${r.depositado==null?"":esc(N2.format(r.depositado))}" placeholder="0,00">`:r.depositado==null?'<span class="zero">—</span>':`<span class="${ng(r.depositado).trim()}">${fm(r.depositado)}</span>`}</td>
     <td class="num">${dif==null?'<span class="zero">—</span>':dif===0?'<span class="pos">✓ confere</span>':`<span class="${dif<0?"neg":"pos"}">${dif>0?"+":""}${fm(dif)}</span>`}</td></tr>`}).join("")||`<tr><td colspan="${ed?10:9}" class="empty">${S.db&&S.cipLoaded&&!meta?`Competência ${esc(f.comp)} não criada — sem registros. Use “Criar competência”.`:"Nenhum município com esses filtros."}</td></tr>`;
   h+=`</tbody><tfoot><tr><td>Total</td><td>${rows.length} municípios</td><td></td><td class="num${ng(sum("vlrArr"))}">${fm(sum("vlrArr"))}</td><td class="num${ng(sum("pda"))}">${fm(sum("pda"))}</td><td class="num${ng(sum("valorTotalIp"))}">${fm(sum("valorTotalIp"))}</td><td class="num${ng(sum("saldo"))}">${fm(sum("saldo"))}</td>${ed?"<td></td>":""}<td class="num${ng(totDep)}">${fm(totDep)}</td><td class="num${ng(totDif)}">${fm(totDif)}</td></tr></tfoot></table></div></div>`;
   return h}
-function cipExportData(){const c=S.ui.ci.comp;return{cols:["COMPETENCIA","COD_PARC","MUNICIPIO","ENCONTRO DE CONTAS","VLR ARR","PDA","VALOR TOTAL IP","SALDO ESPERADO","DEPOSITADO","DIFERENÇA"],
-  rows:cipRows().map(r=>[String(c),r.cod,r.municipio,r.encontro||"",r.vlrArr,r.pda,r.valorTotalIp,r.saldo,r.depositado==null?"":r.depositado,r.dif==null?"":r.dif])}}
+function cipExportData(){const c=S.ui.ci.comp;return{cols:["COMPETENCIA","MUNICIPIO","ENCONTRO DE CONTAS","VLR ARR","PDA","VALOR TOTAL IP","SALDO ESPERADO","DEPOSITADO","DIFERENÇA"],
+  rows:cipRows().map(r=>[String(c),r.municipio,r.encontro||"",r.vlrArr,r.pda,r.valorTotalIp,r.saldo,r.depositado==null?"":r.depositado,r.dif==null?"":r.dif])}}
 function sugestaoCompCip(){const ic=Object.keys(S.ip).sort();const livres=ic.filter(c=>!S.cipComps[c]);return livres.length?livres[livres.length-1]:(ic.length?ic[ic.length-1]:String(nowComp()))}
 function criarCompCip(){
   if(!can("editar")||!S.db)return;
@@ -769,11 +771,13 @@ function atualizarCompCip(){
     toast(`Competência ${c} atualizada: ${novos.length} novo(s), ${alt.length} alterado(s)`)}});
 }
 async function saveCip(cod,raw,eq){
-  const c=String(S.ui.ci.comp),d=S.cipDocs[cod];if(!d)return;
+  const c=String(S.ui.ci.comp),d=S.cipDocs[cod];if(!d||d.saldo<0)return;
   const s=String(raw??"").trim(),nv=eq?r2(d.saldo):s===""?null:r2(parseBR(s));
   if((d.depositado??null)===nv)return;
   const doc={...d,depositado:nv,em:Date.now(),por:S.me.id||""};S.cipDocs[cod]=doc;render();
-  try{await S.db.doc(`cip/${c}_${cod}`).set(doc);auditChange("CIP",eq?"Depositado confirmado = saldo esperado":"Edição",`${munOf(cod)?.municipio||d.nome||cod} · ${c}`,{depositado:d.depositado??null},{depositado:nv})}catch(e){toast("Erro ao salvar: "+(e?.message||e))}
+  try{await S.db.doc(`cip/${c}_${cod}`).set(doc);const ref=`${munOf(cod)?.municipio||d.nome||cod} · ${c}`;
+    auditChange("CIP",eq?"Depositado confirmado = saldo esperado":"Edição",ref,{depositado:d.depositado??null},{depositado:nv});
+    if(nv!=null&&nv!==r2(d.saldo))audit("CIP","Valor difere do esperado",ref,{"SALDO ESPERADO":r2(d.saldo)},{"DEPOSITADO":nv})}catch(e){toast("Erro ao salvar: "+(e?.message||e))}
 }
 
 /* ============ ABA PARCELAMENTOS ============ */
@@ -1098,7 +1102,7 @@ async function savePrintCfg(k,cols){const old=Array.isArray(S.printCfg[k])&&S.pr
 const PRINT={
   ip:{t:()=>"IP"+(S.ui.ip.comp?" · competência "+S.ui.ip.comp:" · todas as competências"),ui:"ip",reset:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:""},data:()=>ipExportData(),fn:"IP"},
   pr:{t:()=>"PP · competência "+S.ui.pr.comp,ui:"pr",reset:{q:"",reg:"",cigip:"",only:false},data:()=>predExportData(),fn:"PP",note:"A competência selecionada é mantida."},
-  ci:{t:()=>"CIP · competência "+S.ui.ci.comp,ui:"ci",reset:{q:"",reg:"",sit:""},data:()=>cipExportData(),fn:"CIP",note:"A competência selecionada é mantida."},
+  ci:{t:()=>"CIP · competência "+S.ui.ci.comp,ui:"ci",reset:{q:"",reg:"",sit:"",enc:""},data:()=>cipExportData(),fn:"CIP",note:"A competência selecionada é mantida."},
   pa:{t:()=>"Parcelamentos",ui:"pa",reset:{tipo:"",st:"",q:""},data:()=>parcExport(),fn:"PARCELAMENTOS"},
   co:{t:()=>"PP Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
   cd:{t:()=>"Créditos/Débitos",ui:"cd",reset:{comp:"",tipo:"",q:""},data:()=>lancExport(),fn:"CREDITOS_DEBITOS"},
@@ -1279,7 +1283,7 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   const map={fComp:"comp",fResp:"resp",fEnc:"enc",fAn:"an",fReg:"reg",fCig:"cigip"};
   if(map[id]){f[map[id]]=t.value;f.page=0;render();return}
   if(id==="ciOpen"){if(t.value){S.ui.ci.comp=t.value;S.ui.ci.userSet=true;subCip();render()}}
-  else if(id==="ciReg"){S.ui.ci.reg=t.value;render()}else if(id==="ciSit"){S.ui.ci.sit=t.value;render()}
+  else if(id==="ciReg"){S.ui.ci.reg=t.value;render()}else if(id==="ciEnc"){S.ui.ci.enc=t.value;render()}else if(id==="ciSit"){S.ui.ci.sit=t.value;render()}
   else if(id==="ciComp"){const v=t.value.replace(/\D/g,"");if(compOk(v)){S.ui.ci.comp=v;S.ui.ci.userSet=true;subCip();render()}else{toast("Competência deve ser AAAACC (ex.: 202609)");t.value=S.ui.ci.comp}}
   else if(id==="prOpen"){if(t.value){S.ui.pr.comp=Number(t.value);S.ui.pr.userSet=true;subPredios();render()}}
   else if(id==="prReg"){p.reg=t.value;render()}else if(id==="prCig"){p.cigip=t.value;render()}else if(id==="prOnly"){p.only=t.checked;render()}
