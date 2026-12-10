@@ -1225,9 +1225,9 @@ function viewConfig(){
      ${adm?`<button class="btn sm" data-pcall="${k}">Todas</button><button class="btn sm" data-pcnone="${k}">Nenhuma</button>`:""}</div>
      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px">${cols.map(c=>`<label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" data-pc="${k}" value="${esc(c)}"${sel.includes(c)?" checked":""}${adm?"":" disabled"}> ${esc(c)}</label>`).join("")}</div></div>`}).join("")}</div>
 </div></div>`;
-  else h+=`<div style="max-width:900px"><div class="sec-title"><h2>Municípios</h2><span class="sub">${S.mun.length} cadastrados · COD_PARC = PARCEIRO NEGOCIO</span><span class="sp" style="flex:1"></span>${adm?`<button class="btn sm" id="munAgr" title="Grava AGRUPADOR (CONTA CONTRATO do IP) e aplica o ajuste de JACUIPE">Preencher AGRUPADOR</button> <button class="btn sm" id="munImp">Importar lista (CSV/XLSX)</button>`:""}</div>
-   <div class="card"><div class="gridwrap" style="max-height:60vh"><table class="g"><thead><tr><th>COD_PARC</th><th>Município</th><th>Ativo</th><th>Região</th><th>Enc. contas</th><th>Agrupador</th></tr></thead><tbody>
-   ${(()=>{const ag=agrupadoresIP();return S.mun.map(m=>{const a=m.agrupador||ag.get(m.cod)||"";return`<tr><td>${esc(m.cod)}</td><td>${esc(m.municipio)}</td><td>${m.cigip==="SIM"?'<span class="badge ok">SIM</span>':'<span class="badge mut">NÃO</span>'}</td><td>${esc(m.reg)}</td><td>${esc(m.enc)}</td><td>${a?esc(a):'<span class="sub">—</span>'}${m.agrupador?"":(a?' <span class="sub" title="derivado do IP; use Preencher AGRUPADOR para gravar">(IP)</span>':"")}</td></tr>`}).join("")})()||`<tr><td colspan="6" class="empty">Lista vazia.</td></tr>`}
+  else h+=`<div style="max-width:900px"><div class="sec-title"><h2>Municípios</h2><span class="sub">${S.mun.length} cadastrados · COD_PARC = PARCEIRO NEGOCIO</span><span class="sp" style="flex:1"></span>${adm?`<button class="btn sm pri" id="munNew">Novo município</button> <button class="btn sm" id="munAgr" title="Grava AGRUPADOR (CONTA CONTRATO do IP) e aplica o ajuste de JACUIPE">Preencher AGRUPADOR</button> <button class="btn sm" id="munImp">Importar lista (CSV/XLSX)</button>`:""}</div>
+   <div class="card"><div class="gridwrap" style="max-height:60vh"><table class="g"><thead><tr><th>COD_PARC</th><th>Município</th><th>Ativo</th><th>Região</th><th>Enc. contas</th><th>Agrupador</th>${adm?"<th></th>":""}</tr></thead><tbody>
+   ${(()=>{const ag=agrupadoresIP();return S.mun.map(m=>{const a=m.agrupador||ag.get(m.cod)||"";return`<tr><td>${esc(m.cod)}</td><td>${esc(m.municipio)}</td><td>${m.cigip==="SIM"?'<span class="badge ok">SIM</span>':'<span class="badge mut">NÃO</span>'}</td><td>${esc(m.reg)}</td><td>${esc(m.enc)}</td><td>${a?esc(a):'<span class="sub">—</span>'}${m.agrupador?"":(a?' <span class="sub" title="derivado do IP; use Preencher AGRUPADOR para gravar">(IP)</span>':"")}</td>${adm?`<td><button class="btn sm" data-munedit="${esc(m.cod)}">Editar</button></td>`:""}</tr>`}).join("")})()||`<tr><td colspan="7" class="empty">Lista vazia.</td></tr>`}
    </tbody></table></div></div><input type="file" id="munFile" accept=".xlsx,.xls,.csv" hidden></div>`;
   return h;
 }
@@ -1241,6 +1241,27 @@ async function importMun(file){
   items.forEach(it=>{if(it.cod===JACUIPE_FIX.cod)Object.assign(it,{agrupador:JACUIPE_FIX.agrupador,reg:JACUIPE_FIX.reg,enc:JACUIPE_FIX.enc});});
   if(!items.length)return modalMsg("Nada para importar","Nenhuma linha válida.");
   modal({title:"Substituir lista de municípios",body:`${items.length} municípios encontrados. A lista atual (${S.mun.length}) será substituída.`,ok:"Substituir",onOk:async()=>{const n0=S.mun.length;await S.db.doc("config/municipios").set({items,em:Date.now()});audit("Configurações","Substituição da lista de municípios","Municípios",{municipios:n0},{municipios:items.length,arquivo:file.name});toast("Lista atualizada")}});
+}
+function editarMun(cod){
+  const old=cod?S.munBy.get(cod):null,v=old||{cod:"",municipio:"",cigip:"SIM",reg:"",enc:"",agrupador:""};
+  const regs=[...new Set(S.mun.map(m=>m.reg).filter(Boolean))].sort();
+  modal({title:old?"Editar município":"Novo município",body:`<div class="row"><label>COD_PARC<input id="mCod" data-req value="${esc(v.cod)}"${old?" disabled":""} inputmode="numeric"></label>
+   <label>Município<input id="mNome" data-req value="${esc(v.municipio)}"></label></div>
+   <div class="row"><label>Ativo<select id="mAtv"><option value="SIM"${v.cigip==="SIM"?" selected":""}>SIM</option><option value="NÃO"${v.cigip!=="SIM"?" selected":""}>NÃO</option></select></label>
+   <label>Região<input id="mReg" list="mRegs" value="${esc(v.reg)}"><datalist id="mRegs">${regs.map(r=>`<option value="${esc(r)}">`).join("")}</datalist></label></div>
+   <div class="row"><label>Enc. contas<select id="mEnc"><option value=""${!v.enc?" selected":""}>—</option><option value="S"${v.enc==="S"?" selected":""}>S</option><option value="N"${v.enc==="N"?" selected":""}>N</option></select></label>
+   <label>Agrupador<span class="sub">CONTA CONTRATO</span><input id="mAgr" value="${esc(v.agrupador||(old?agrupadoresIP().get(v.cod)||"":""))}"></label></div><div class="err" id="mErr"></div>`,
+   ok:"Salvar",onOk:async()=>{
+    const e=t=>{$("#mErr").textContent=t;return false};
+    const c=codKey($("#mCod").value),nome=norm($("#mNome").value.trim());
+    if(!c)return e("Informe o COD_PARC.");if(!nome)return e("Informe o município.");
+    if(!old&&S.munBy.has(c))return e("COD_PARC já cadastrado: "+S.munBy.get(c).municipio+".");
+    const dup=S.mun.find(m=>norm(m.municipio)===nome&&m.cod!==c);if(dup)return e("Já existe município com este nome (COD_PARC "+dup.cod+").");
+    const n={cod:c,municipio:nome,cigip:$("#mAtv").value,reg:norm($("#mReg").value),enc:$("#mEnc").value,agrupador:$("#mAgr").value.trim()};
+    const items=old?S.mun.map(m=>m.cod===c?n:m):[...S.mun,n];
+    await S.db.doc("config/municipios").set({items,em:Date.now()});
+    if(old)auditChange("Configurações","Edição de município",nome,old,n);else audit("Configurações","Cadastro de município",nome,null,n);
+    toast(old?"Município atualizado":"Município cadastrado");}});
 }
 async function preencherAgrupador(){
   const ag=agrupadoresIP();let n=0,j=false;
@@ -1329,7 +1350,7 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   if(t.tagName==="TH"&&t.dataset.k){const f=S.ui.ip;f.dir=f.sort===t.dataset.k?-f.dir:1;f.sort=t.dataset.k;render();return}
   if(t.tagName==="TH"&&t.dataset.pk){const f=S.ui.pr;f.dir=f.sort===t.dataset.pk?-f.dir:1;f.sort=t.dataset.pk;render();return}
   if(id==="fClr"){Object.assign(S.ui.ip,{resp:"",enc:"",an:"",reg:"",cigip:"",q:"",page:0});render()}
-  else if(id==="ipImp")$("#ipFile").click();else if(id==="prImp")$("#prFile").click();else if(id==="munImp")$("#munFile").click();else if(id==="munAgr")preencherAgrupador();
+  else if(id==="ipImp")$("#ipFile").click();else if(id==="prImp")$("#prFile").click();else if(id==="munImp")$("#munFile").click();else if(id==="munAgr")preencherAgrupador();else if(id==="munNew")editarMun();else if(t.dataset.munedit)editarMun(t.dataset.munedit);
   else if(id==="pgP"){S.ui.ip.page--;render()}else if(id==="pgN"){S.ui.ip.page++;render()}
   else if(id==="ipCsv"){const d=ipExportData();save(`RELATORIO_IP_${S.ui.ip.comp||"TODAS"}.csv`,toCSV(d.cols,d.rows))}
   else if(id==="ipXls"){const d=ipExportData();save(`RELATORIO_IP_${S.ui.ip.comp||"TODAS"}.xlsx`,xlsxBlob([["IP",d.cols,d.rows]]))}
