@@ -21,8 +21,9 @@ navegador ── index.html (o mesmo app) ── gfa-shim.js ──HTTP/SSE─�
 
 ## Requisitos
 
-Go 1.24+, `gcc` e `libsqlite3-dev` (`sudo apt install gcc libsqlite3-dev`). O acesso ao SQLite é um binding cgo
-mínimo em `internal/sqlite`, **sem dependências externas** (`go.mod` sem `require`).
+Go 1.24+. O acesso ao SQLite usa o driver Go puro [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite)
+(**sem cgo**): não precisa de `gcc` nem de `libsqlite3-dev`, e o binário sai estático (`CGO_ENABLED=0`),
+pronto para copiar para o servidor. Dependências em `go.mod`/`go.sum` (baixadas por `go mod download`).
 
 A planilha usa a biblioteca SheetJS por CDN (cdnjs); em rede sem internet, hospede o `xlsx.full.min.js`
 localmente e ajuste a tag `<script>` em `index.html`.
