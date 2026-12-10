@@ -1,5 +1,7 @@
 # GFA — Gestão de informações de arrecadação e faturamento
 
+> **Branch `go-sqlite`:** versão com servidor Go + SQLite. Veja [docs/GO.md](docs/GO.md).
+
 Aplicação web de página única (um `index.html`) para importar e acompanhar dados de
 **Iluminação Pública (IP)** e **Prédios Públicos (PP)** por competência e município.
 
