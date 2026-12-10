@@ -25,6 +25,19 @@ type Server struct {
 	ttl    time.Duration
 	mu     sync.Mutex
 	subs   map[*sub]struct{}
+
+	// modo desktop: sem login (usuário local fixo) e gravação de arquivos por diálogo nativo
+	local  *store.User
+	dbPath string
+	save   SaveFunc
+}
+
+// SaveFunc grava um arquivo escolhido pelo usuário (diálogo "Salvar como"); devolve o caminho gravado.
+type SaveFunc func(filename string, data []byte) (string, error)
+
+// Desktop ativa o modo desktop: todas as requisições valem como o usuário local.
+func (s *Server) Desktop(u *store.User, dbPath string, save SaveFunc) {
+	s.local, s.dbPath, s.save = u, dbPath, save
 }
 
 type sub struct {
@@ -50,6 +63,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/query", s.auth(s.query))
 	mux.HandleFunc("GET /api/events", s.auth(s.events))
 	mux.HandleFunc("GET /api/export", s.auth(s.export))
+	mux.HandleFunc("POST /api/import", s.auth(s.importDocs))
+	mux.HandleFunc("POST /api/save", s.auth(s.saveFile))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") })
 	mux.HandleFunc("GET /login", s.page("login.html"))
 	mux.HandleFunc("GET /gfa-shim.js", s.page("gfa-shim.js"))
@@ -96,6 +111,9 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 type ctxKey struct{}
 
 func (s *Server) userOf(r *http.Request) *store.User {
+	if s.local != nil {
+		return s.local
+	}
 	c, err := r.Cookie(cookie)
 	if err != nil {
 		return nil
@@ -194,7 +212,8 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request, u *store.User) {
-	jok(w, map[string]any{"id": u.ID, "name": u.Name, "owner": u.Owner, "login": u.Login, "perfil": s.perfil(u)})
+	jok(w, map[string]any{"id": u.ID, "name": u.Name, "owner": u.Owner, "login": u.Login, "perfil": s.perfil(u),
+		"desktop": s.local != nil, "dbPath": s.dbPath})
 }
 
 func (s *Server) users(w http.ResponseWriter, r *http.Request, u *store.User) {
@@ -379,6 +398,46 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, u *store.User) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="GFA_dados_`+time.Now().Format("2006-01-02")+`.json"`)
 	json.NewEncoder(w).Encode(map[string]any{"gfa": "go-sqlite", "versao": 1, "exportadoEm": time.Now().Format(time.RFC3339), "dados": all})
+}
+
+// importDocs recebe o JSON de exportação ({"dados":{caminho:doc}}); ?replace=1 apaga a base antes.
+func (s *Server) importDocs(w http.ResponseWriter, r *http.Request, u *store.User) {
+	if s.perfil(u) != "administrador" {
+		jerr(w, 403, "somente administrador")
+		return
+	}
+	var in struct {
+		Dados map[string]json.RawMessage `json:"dados"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 512<<20)).Decode(&in); err != nil || len(in.Dados) == 0 {
+		jerr(w, 400, `arquivo inválido: esperado {"dados":{...}}`)
+		return
+	}
+	n, err := s.st.Import(in.Dados, r.URL.Query().Get("replace") == "1")
+	if err != nil {
+		jerr(w, 400, err.Error())
+		return
+	}
+	jok(w, map[string]int{"importados": n})
+}
+
+// saveFile (só no modo desktop) abre o diálogo "Salvar como" do sistema e grava o corpo no arquivo escolhido.
+func (s *Server) saveFile(w http.ResponseWriter, r *http.Request, u *store.User) {
+	if s.save == nil {
+		jerr(w, 404, "indisponível fora do modo desktop")
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, 512<<20))
+	if err != nil {
+		jerr(w, 400, "corpo inválido")
+		return
+	}
+	p, err := s.save(r.URL.Query().Get("filename"), data)
+	if err != nil {
+		jerr(w, 500, err.Error())
+		return
+	}
+	jok(w, map[string]string{"path": p}) // path vazio = usuário cancelou
 }
 
 // ---------- eventos em tempo real ----------

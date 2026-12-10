@@ -1,5 +1,7 @@
 # GFA — Gestão de informações de arrecadação e faturamento
 
+
+> **Branch `desktop-wails`:** aplicativo de desktop (janela nativa + arquivo SQLite local). Veja [docs/DESKTOP.md](docs/DESKTOP.md).
 > **Branch `go-sqlite`:** versão com servidor Go + SQLite. Veja [docs/GO.md](docs/GO.md).
 
 Aplicação web de página única (um `index.html`) para importar e acompanhar dados de

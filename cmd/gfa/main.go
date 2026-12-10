@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -90,7 +91,20 @@ func serve(st *store.Store, args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", envOr("GFA_ADDR", ":8080"), "endereço de escuta")
 	secure := fs.Bool("secure-cookie", os.Getenv("GFA_SECURE_COOKIE") == "1", "marcar cookie como Secure (use atrás de HTTPS)")
+	sim := fs.Bool("simular-desktop", false, "modo desktop sem login, só em 127.0.0.1 (para testar o app desktop no navegador)")
 	fs.Parse(args)
+
+	if *sim {
+		u, err := st.EnsureLocalUser()
+		die(err)
+		h := server.New(st, web.FS, false)
+		h.Desktop(u, "(arquivo do banco)", func(name string, data []byte) (string, error) {
+			return "", os.WriteFile(filepath.Join(os.TempDir(), name), data, 0o600)
+		})
+		log.Print("simulação do modo desktop em http://127.0.0.1:8080 (sem login)")
+		die(http.ListenAndServe("127.0.0.1:8080", h.Handler()))
+		return
+	}
 
 	if n, err := st.CountUsers(); err == nil && n == 0 {
 		pw := os.Getenv("GFA_ADMIN_PASSWORD")

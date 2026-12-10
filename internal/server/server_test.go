@@ -151,3 +151,35 @@ func TestAuthAndRules(t *testing.T) {
 		t.Fatal("index sem sessão deve redirecionar", code)
 	}
 }
+
+func TestDesktopMode(t *testing.T) {
+	st, _ := setup(t)
+	u, err := st.EnsureLocalUser()
+	if err != nil || !u.Owner {
+		t.Fatal(err, u)
+	}
+	var saved string
+	srv := New(st, fstest.MapFS{"index.html": {Data: []byte("app")}}, false)
+	srv.Desktop(u, "/x/gfa.db", func(name string, data []byte) (string, error) {
+		saved = name + ":" + string(data)
+		return "/tmp/" + name, nil
+	})
+	ts2 := httptest.NewServer(srv.Handler())
+	defer ts2.Close()
+	c := &cl{t: t, ts: ts2}
+	code, m := c.do("GET", "/api/me", nil)
+	if code != 200 || m["desktop"] != true || m["perfil"] != "administrador" || m["dbPath"] != "/x/gfa.db" {
+		t.Fatal("me no modo desktop", code, m)
+	}
+	if code, _ := c.do("PUT", "/api/doc?path=ip/202609", map[string]any{"data": map[string]any{"a": 1}}); code != 200 {
+		t.Fatal("grava sem login", code)
+	}
+	req, _ := http.NewRequest("POST", ts2.URL+"/api/save?filename=a.json", bytes.NewReader([]byte("xyz")))
+	req.Header.Set("X-GFA", "1")
+	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 200 || saved != "a.json:xyz" {
+		t.Fatal("save", err, saved)
+	}
+	if code, m := c.do("POST", "/api/import", map[string]any{"dados": map[string]any{"cip/x": map[string]any{"v": 1}}}); code != 200 || m["importados"] != float64(1) {
+		t.Fatal("import", code, m)
+	}
+}

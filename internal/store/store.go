@@ -507,3 +507,26 @@ func (s *Store) SessionUser(sid string) (*User, error) {
 }
 
 func (s *Store) EndSession(sid string) { s.db.Exec("DELETE FROM sessions WHERE sid=?", sid) }
+
+// EnsureLocalUser garante o usuário único do modo desktop (dono, sem login interativo).
+func (s *Store) EnsureLocalUser() (*User, error) {
+	if n, err := s.CountUsers(); err != nil {
+		return nil, err
+	} else if n == 0 {
+		b := make([]byte, 16)
+		rand.Read(b)
+		if err := s.AddUser("local", "local", "Usuário local", hex.EncodeToString(b), true); err != nil {
+			return nil, err
+		}
+	}
+	us, err := s.Users()
+	if err != nil {
+		return nil, err
+	}
+	for i := range us {
+		if us[i].Owner {
+			return &us[i], nil
+		}
+	}
+	return nil, errors.New("nenhum usuário dono encontrado no banco")
+}

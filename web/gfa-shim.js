@@ -34,6 +34,7 @@
   }
   let es, opened = false;
   function connect() {
+    if (me && me.desktop) return; // um único usuário: sem eventos de outros clientes
     es = new EventSource("/api/events?client=" + CLIENT);
     es.onmessage = e => { try { refreshSoon(JSON.parse(e.data)); } catch (x) {} };
     es.onopen = () => { if (opened) refreshAll(); opened = true; };
@@ -108,6 +109,13 @@
 
   const downloads = {
     async save({ filename, data: payload }) {
+      if (me && me.desktop) { // aplicativo desktop: diálogo nativo "Salvar como"
+        const b = payload instanceof Blob ? payload : new Blob([payload]);
+        const r = await fetch("/api/save?filename=" + encodeURIComponent(filename || "arquivo"), { method: "POST", headers: { "X-GFA": "1" }, body: b });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) alert("Não foi possível salvar: " + (j.error || r.status));
+        return;
+      }
       const blob = payload instanceof Blob ? payload : new Blob([payload]);
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename || "arquivo";
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -121,12 +129,27 @@
     document.head.appendChild(st);
     const b = document.createElement("div"); b.id = "gfaSrvBar";
     const admin = me.perfil === "administrador";
-    b.innerHTML = `<b>GFA</b><span>servidor · SQLite</span><span class="sp"></span><span></span>${admin ? '<button data-a="exp">Exportar base (JSON)</button>' : ""}<button data-a="out">Sair</button>`;
-    b.children[3].textContent = me.name + " (" + me.perfil + ")";
+    b.innerHTML = `<b>GFA</b><span>${me.desktop ? "desktop · arquivo local" : "servidor · SQLite"}</span><span class="sp"></span><span></span>${admin ? '<button data-a="exp">Exportar base (JSON)</button>' : ""}${admin && me.desktop ? '<button data-a="imp">Importar base (JSON)</button>' : ""}${me.desktop ? "" : '<button data-a="out">Sair</button>'}`;
+    b.children[3].textContent = me.desktop ? me.dbPath : me.name + " (" + me.perfil + ")";
+    b.children[3].title = me.desktop ? "Arquivo do banco de dados" : "";
     b.onclick = async e => {
       const a = e.target.dataset && e.target.dataset.a;
       if (a === "out") { await fetch("/api/logout", { method: "POST", headers: { "X-GFA": "1" } }); location.href = "/login"; }
-      if (a === "exp") location.href = "/api/export";
+      if (a === "exp") {
+        if (!me.desktop) { location.href = "/api/export"; return; }
+        const r = await fetch("/api/export", { credentials: "same-origin" });
+        downloads.save({ filename: "GFA_dados_" + new Date().toISOString().slice(0, 10) + ".json", data: await r.blob() });
+      }
+      if (a === "imp") {
+        const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+        inp.onchange = async () => {
+          const f = inp.files[0]; if (!f) return;
+          const sub = confirm('Importar "' + f.name + '".\n\nOK = SUBSTITUIR toda a base atual\nCancelar = MESCLAR com a base atual');
+          try { const j = await api("POST", "/api/import" + (sub ? "?replace=1" : ""), JSON.parse(await f.text())); alert(j.importados + " documento(s) importado(s)."); location.reload(); }
+          catch (x) { alert("Não foi possível importar: " + x.message); }
+        };
+        inp.click();
+      }
     };
     document.body.prepend(b);
   }
