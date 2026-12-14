@@ -35,6 +35,7 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
   <h1>GFA</h1>
   <nav class="tabs" id="tabs">
     <a href="#ip" data-t="ip">IP</a>
+    <a href="#ipcom" data-t="ipcom">Comentários IP</a>
     <a href="#predios" data-t="predios">PP</a>
     <a href="#cip" data-t="cip">CIP</a>
     <a href="#correcoes" data-t="correcoes">PP Correções</a>
@@ -71,6 +72,10 @@ table.g th{position:sticky;top:0;background:var(--panel);z-index:2;text-align:le
 table.g th.num{text-align:right}
 table.g th .ar{color:var(--accent)}
 table.g td{padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.g td.hascom{position:relative}table.g td.hascom::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent #f59e0b transparent transparent}
+table.g tbody tr[data-ipr]{cursor:default}table.g tbody tr[data-ipr]:hover td:not(.stick){background:var(--row)}
+.ctxm{position:fixed;z-index:9999;background:var(--panel,#fff);color:var(--ink,#0f172a);border:1px solid var(--line,#cbd5e1);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;min-width:210px}
+.ctxm button{all:unset;cursor:pointer;padding:7px 11px;border-radius:5px;font-size:13px}.ctxm button:hover{background:var(--row,#f1f5f9)}
 table.g tbody tr:nth-child(even) td{background:var(--row)}
 table.g tbody tr:hover td{background:var(--accent-soft)}
 table.g tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:650;border-top:2px solid var(--line);padding:8px 9px}
@@ -173,10 +178,10 @@ const S={db:null,user:null,dl:null,
   me:{id:null,owner:false,perfil:"consulta",canWrite:null},
   mun:[],munBy:new Map(),munByName:new Map(),
   ip:{},parc:[],perfis:{},predios:{},predUnsub:null,predComp:null,names:{},
-  corr:[],coment:[],openCom:null,
+  corr:[],coment:[],openCom:null,icom:[],icomN:new Map(),
   lanc:[],senhasIdx:{},acessos:{},ppComps:{},ppLoaded:false,cipComps:{},cipLoaded:false,cipDocs:{},printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
-  ui:{tab:"ip",ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
+  ui:{tab:"ip",ic:{comp:"",col:"",q:""},ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
       pr:{comp:0,q:"",reg:"",cigip:"SIM",only:false,sort:"municipio",dir:1},
       pa:{tipo:"",st:"ATIVO",q:"",focus:null},co:{comp:"",q:"",focus:null},ci:{comp:"",q:"",reg:"",sit:"",enc:""},cd:{comp:"",tipo:"",q:"",focus:null},au:{sub:"sessao",de:"",ate:"",user:"",aba:"",acao:"",q:""}}};
 const corrDe=(comp,cod)=>S.corr.filter(c=>String(c.comp)===String(comp)&&c.cod===cod);
@@ -276,6 +281,7 @@ async function init(){
   db.collection("lancamentos").onSnapshot(q=>{S.lanc=q.docs.map(d=>({...d.data()}));S.loaded.lanc=true;render();},fail);
   db.collection("correcoes").onSnapshot(q=>{S.corr=q.docs.map(d=>({...d.data()}));S.loaded.corr=true;render();},fail);
   db.collection("comentarios").onSnapshot(q=>{S.coment=q.docs.map(d=>({...d.data()}));render();if(S.openCom)refreshComList();},fail);
+  db.collection("ip_coment").onSnapshot(q=>{S.icom=q.docs.map(d=>({...d.data()}));S.icomN=new Map();S.icom.forEach(c=>S.icomN.set(c.cel,(S.icomN.get(c.cel)||0)+1));render();if(S.openIpCom)refreshIpCom();},()=>{});
   db.collection("perfis").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.uid]=x.perfil});S.perfis=o;computePerfil();render();},()=>{});
 }
 function computePerfil(){
@@ -309,7 +315,7 @@ async function resolveNames(ids){
 const nameOf=id=>S.names[id]||"Usuário";
 
 /* ============ roteamento ============ */
-function route(){const h=location.hash.slice(1);S.ui.tab=["ip","cip","predios","parcelamentos","correcoes","creditos-debitos","config","auditagem"].includes(h)?h:"ip";
+function route(){const h=location.hash.slice(1);S.ui.tab=["ip","ipcom","cip","predios","parcelamentos","correcoes","creditos-debitos","config","auditagem"].includes(h)?h:"ip";
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===S.ui.tab));}
 addEventListener("hashchange",()=>{route();render()});
 
@@ -320,7 +326,7 @@ function doRender(){
   const m=$("#main"),t=S.ui.tab;
   if(S.me.perfil==="bloqueado"){m.innerHTML=`<div class="card empty" style="padding:40px"><b>Acesso bloqueado.</b><br>Seu usuário foi bloqueado no GFA. Fale com um administrador.</div>`;return}
   const keepFocus=document.activeElement&&document.activeElement.id;const selS=document.activeElement?.selectionStart;
-  if(t==="ip")m.innerHTML=viewIP();else if(t==="cip")m.innerHTML=viewCip();else if(t==="predios")m.innerHTML=viewPredios();
+  if(t==="ip")m.innerHTML=viewIP();else if(t==="ipcom")m.innerHTML=viewIpCom();else if(t==="cip")m.innerHTML=viewCip();else if(t==="predios")m.innerHTML=viewPredios();
   else if(t==="parcelamentos")m.innerHTML=viewParc();else if(t==="correcoes")m.innerHTML=viewCorr();else if(t==="creditos-debitos")m.innerHTML=viewLanc();else if(t==="auditagem")m.innerHTML=viewAud();else m.innerHTML=viewConfig();
   if(t==="creditos-debitos"&&S.ui.cd.focus){const r=document.getElementById("cd_"+S.ui.cd.focus);if(r)r.scrollIntoView({block:"center"})}
   if(t==="parcelamentos"&&S.ui.pa.focus){const r=document.getElementById("pa_"+S.ui.pa.focus);if(r)r.scrollIntoView({block:"center"})}
@@ -334,7 +340,7 @@ const uniq=a=>[...new Set(a.filter(v=>v!==""&&v!=null))].sort((x,y)=>String(x).l
 function ipRows(){
   const f=S.ui.ip; let rows=[];
   const comps=f.comp?[f.comp]:Object.keys(S.ip);
-  comps.forEach(c=>(S.ip[c]?.rows||[]).forEach(r=>{const mu=munOf(r.parceiro);rows.push({...r,municipio:mu?.municipio||r.nome,reg:mu?.reg||"",cigip:mu?.cigip||"",semCad:!mu,corr:corrDe(r.comp,codKey(r.parceiro)).length})}));
+  comps.forEach(c=>(S.ip[c]?.rows||[]).forEach((r,_i)=>{const mu=munOf(r.parceiro);rows.push({...r,_i,municipio:mu?.municipio||r.nome,reg:mu?.reg||"",cigip:mu?.cigip||"",semCad:!mu,corr:corrDe(r.comp,codKey(r.parceiro)).length})}));
   return rows;
 }
 function ipFiltered(){
@@ -352,7 +358,7 @@ function viewIP(){
   const pdaN=rows.filter(r=>Math.abs(r.pda||0)>0.004).length, def=rows.filter(r=>(r.saldo||0)<0).length, semCad=rows.filter(r=>r.semCad).length;
   const PG=100,pages=Math.max(1,Math.ceil(rows.length/PG)); if(f.page>=pages)f.page=pages-1;
   const pr=rows.slice(f.page*PG,f.page*PG+PG);
-  const meta=f.comp&&S.ip[f.comp];
+  const meta=f.comp&&S.ip[f.comp];const edIp=can("importar")&&!!S.db;
   let h=`<div class="bar">
    <label>Competência<select id="fComp">${opts(comps,f.comp,"Todas")}</select></label>
    <label>Responsável<select id="fResp">${opts(uniq(all.map(r=>r.responsavel)),f.resp)}</select></label>
@@ -376,13 +382,13 @@ function viewIP(){
   </div>`;
   if(semCad)h+=`<div class="note warn" style="margin-bottom:10px">${semCad} linha(s) com PARCEIRO NEGOCIO fora da lista de municípios — exibindo o NOME da planilha. Ajuste em Configurações › Municípios.</div>`;
   if(meta)h+=`<div class="sub" style="margin-bottom:6px">Competência ${esc(meta.comp)} · arquivo ${esc(meta.arquivo||"—")} · importado em ${meta.em?new Date(meta.em).toLocaleString("pt-BR"):"—"}${can("admin")?` · <a href="#ip" id="ipDel" style="color:var(--bad)">excluir competência</a>`:""}</div>`;
-  h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr>${GRID_IP.map(c=>`<th data-k="${c.k}" class="${c.f?"num":""}${c.stick?" stick":""}">${esc(c.h)}${f.sort===c.k?`<span class="ar"> ${f.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
-  h+=pr.map(r=>`<tr>${GRID_IP.map(c=>{const v=r[c.k];let cls=c.f?"num":"";if(c.sign&&v<0)cls+=" neg";if(c.k==="pda"&&Math.abs(v||0)>0.004)cls+=" neg";if(c.stick)cls+=" stick";
+  h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr>${GRID_IP.map(c=>`<th data-k="${c.k}" class="${c.f?"num":""}${c.stick?" stick":""}">${esc(c.h)}${f.sort===c.k?`<span class="ar"> ${f.dir>0?"▲":"▼"}</span>`:""}</th>`).join("")}${edIp?"<th></th>":""}</tr></thead><tbody>`;
+  h+=pr.map(r=>`<tr data-ipr="${esc(r.comp)}|${r._i}|${esc(String(r.conta).trim())}">${GRID_IP.map(c=>{const v=r[c.k];const cel=celIp(r,c.k),nc=S.icomN.get(cel)||0;let cls=c.f?"num":"";if(c.sign&&v<0)cls+=" neg";if(c.k==="pda"&&Math.abs(v||0)>0.004)cls+=" neg";if(c.stick)cls+=" stick";
      let txt=esc(fmtCell(v,c.f));if(c.k==="analise")txt=v?`<span class="badge ${/DEFICIT/.test(v)?"bad":"ok"}">${esc(v)}</span>`:"";
      if(c.k==="corr")txt=corrCell(r.comp,codKey(r.parceiro));
      if(c.k==="municipio"&&r.semCad)txt+=` <span class="badge warn" title="Parceiro fora da lista">?</span>`;
-     return`<td class="${cls}">${txt}</td>`}).join("")}</tr>`).join("")||`<tr><td colspan="${GRID_IP.length}" class="empty">Nenhuma linha com esses filtros.</td></tr>`;
-  h+=`</tbody><tfoot><tr>${GRID_IP.map((c,i)=>{if(i===0)return`<td>Total</td>`;if(c.f&&c.f!=="p")return`<td class="num${c.sign&&sum(c.k)<0?" neg":""}">${esc(fmtCell(sum(c.k),c.f))}</td>`;return`<td${c.stick?' class="stick"':""}></td>`}).join("")}</tr></tfoot></table></div>`;
+     return`<td class="${cls}${nc?" hascom":""}" data-c="${c.k}"${nc?` title="${nc} comentário(s) — botão direito para ver"`:""}>${txt}</td>`}).join("")}${edIp?`<td><button class="btn sm" data-iped="1" title="Editar registro (ou duplo clique na linha)">✎ Editar</button></td>`:""}</tr>`).join("")||`<tr><td colspan="${GRID_IP.length+(edIp?1:0)}" class="empty">Nenhuma linha com esses filtros.</td></tr>`;
+  h+=`</tbody><tfoot><tr>${GRID_IP.map((c,i)=>{if(i===0)return`<td>Total</td>`;if(c.f&&c.f!=="p")return`<td class="num${c.sign&&sum(c.k)<0?" neg":""}">${esc(fmtCell(sum(c.k),c.f))}</td>`;return`<td${c.stick?' class="stick"':""}></td>`}).join("")}${edIp?"<td></td>":""}</tr></tfoot></table></div>`;
   if(pages>1)h+=`<div class="pager">Página ${f.page+1} de ${pages}<button class="btn sm" id="pgP"${f.page?"":" disabled"}>‹</button><button class="btn sm" id="pgN"${f.page<pages-1?"":" disabled"}>›</button></div>`;
   h+=`</div>`;
   // resumo por responsável
@@ -474,17 +480,36 @@ async function importIP(files){
 
 /* --- inclusão manual de registro em IP (com validação antes de salvar) --- */
 const numOk=s=>{s=String(s??"").trim();return s===""||/^-?\s*(R\$)?\s*-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\s*(R\$)?\s*-?\d+(,\d+)?$|^-?\d+\.\d+$/.test(s)};
-function novoRegistroIP(){
+const brNum=(v,d=2)=>new Intl.NumberFormat("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number(v)||0);
+/* Sugestão a partir do cadastro de município (PARCEIRO NEGOCIO = COD_PARC):
+   conta contrato = AGRUPADOR, encontro de contas = ENC_CONTAS (S/N), responsável = REGIÃO */
+function cadastroIP(cod){
+  const m=munOf(cod);if(!m)return null;
+  const vals=uniq(Object.values(S.ip).flatMap(d=>(d.rows||[]).flatMap(r=>[r.encontro,r.responsavel])));
+  const encS=vals.find(v=>/^ENCONTRO/i.test(v))||"ENCONTRO DE CONTAS",encN=vals.find(v=>/^SEM/i.test(v))||"SEM ENCONTRO";
+  const reg=norm(m.reg);const resp=reg?(vals.find(v=>norm(v).endsWith(" "+reg))||"PPM "+reg):"";
+  const enc=norm(m.enc).startsWith("S")?encS:norm(m.enc).startsWith("N")?encN:"";
+  return{municipio:m.municipio,conta:munAgrupador(m),encontro:enc,responsavel:resp};
+}
+function novoRegistroIP(ed){
   if(!can("importar")||!S.db)return;
-  const comp0=S.ui.ip.comp||Object.keys(S.ip).sort().pop()||String(nowComp());
+  let old0=null,idx=-1;
+  if(ed){const d=S.ip[ed.comp];idx=ed.i;old0=d&&d.rows&&d.rows[idx];
+    if(!old0||String(old0.conta).trim()!==String(ed.conta).trim())return modalMsg("Registro alterado","Este registro mudou desde que a tela foi carregada. Atualize a página e tente de novo.")}
+  const isEd=!!old0;
+  const comp0=isEd?ed.comp:(S.ui.ip.comp||Object.keys(S.ip).sort().pop()||String(nowComp()));
   const muns=[...S.mun].sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt"));
+  const cod0=isEd?codKey(old0.parceiro):"";
+  if(isEd&&cod0&&!muns.some(m=>m.cod===cod0))muns.push({cod:cod0,municipio:old0.nome||cod0});
   const allRows=Object.values(S.ip).flatMap(d=>d.rows||[]);
   const dl=(id,k)=>`<datalist id="${id}">${uniq(allRows.map(r=>r[k])).map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
-  const T=(id,lab,opt={})=>`<label>${lab}${opt.req?"":""}<input type="text" id="n_${id}"${opt.req?" data-req":""}${opt.list?` list="dl_${id}"`:""}${opt.ph?` placeholder="${opt.ph}"`:""} autocomplete="off"></label>`;
-  modal({wide:true,title:"Novo registro de IP",ok:"Validar e salvar",body:`
-   <div class="row"><label>Competência (AAAACC)<input type="text" id="n_comp" data-req value="${esc(comp0)}"></label>
-    <label>Município<select id="n_mun" data-req><option value="">Selecione…</option>${muns.map(m=>`<option value="${esc(m.cod)}">${esc(m.municipio)} (${esc(m.cod)})</option>`).join("")}</select></label></div>
-   <div class="row">${T("conta","Conta contrato",{req:1})}${T("nome","Nome",{ph:"padrão: nome do município"})}</div>
+  const fv=(k)=>{if(!isEd)return"";const v=old0[k];const c=IPCOLS.find(x=>x[1]===k);
+    if(c&&c[2]==="t")return v??"";if(c&&c[2]==="i")return String(v??0);if(k==="taxaCip")return brNum(v,4);return brNum(v,2)};
+  const T=(id,lab,opt={})=>`<label>${lab}<input type="text" id="n_${id}"${opt.req?" data-req":""}${opt.list?` list="dl_${id}"`:""}${opt.ph?` placeholder="${opt.ph}"`:""} value="${esc(fv(id))}" autocomplete="off"></label>`;
+  modal({wide:true,title:isEd?"Editar registro de IP":"Novo registro de IP",ok:isEd?"Validar e salvar alterações":"Validar e salvar",body:`
+   <div class="row"><label>Competência (AAAACC)<input type="text" id="n_comp" data-req value="${esc(comp0)}"${isEd?" disabled":""}></label>
+    <label>Município<select id="n_mun" data-req${isEd?" disabled":""}><option value="">Selecione…</option>${muns.map(m=>`<option value="${esc(m.cod)}"${m.cod===cod0?" selected":""}>${esc(m.municipio)} (${esc(m.cod)})</option>`).join("")}</select></label></div>
+   <div class="row">${T("conta","Conta contrato (agrupador)",{req:1})}${T("nome","Nome",{ph:"padrão: nome do município"})}</div>
    <div class="row">${T("encontro","Encontro de contas",{list:1})}${T("responsavel","Responsável",{list:1})}</div>
    <div class="row">${T("qtdFat","Qtd clientes faturados",{ph:"0"})}${T("vlrFat","Vlr faturado (R$)",{ph:"0,00"})}</div>
    <div class="row">${T("qtdArr","Qtd clientes arr.",{ph:"0"})}${T("vlrArr","Vlr arr. (R$)",{ph:"0,00"})}</div>
@@ -493,13 +518,13 @@ function novoRegistroIP(){
    <div class="row">${T("pda","PDA (R$)",{ph:"0,00"})}${T("valorTotalIp","Valor total IP (R$)",{req:1,ph:"0,00"})}</div>
    <div class="row">${T("saldo","Saldo (R$)",{req:1,ph:"0,00"})}${T("analise","Análise",{list:1})}</div>
    ${dl("dl_encontro","encontro").replace('id="dl_dl_encontro"','id="dl_encontro"')}${dl("dl_responsavel","responsavel").replace('id="dl_dl_responsavel"','id="dl_responsavel"')}${dl("dl_analise","analise").replace('id="dl_dl_analise"','id="dl_analise"')}
-   <div id="n_info"></div><div class="err" id="n_err"></div>`,
+   <div id="n_info"></div><div id="n_cad"></div><div class="err" id="n_err"></div>`,
    onOk:async()=>{
     const g=id=>$("#n_"+id).value.trim(),e=t=>{$("#n_err").textContent=t;return false};
-    const comp=g("comp").replace(/\D/g,""),cod=g("mun"),conta=g("conta");
+    const comp=isEd?ed.comp:g("comp").replace(/\D/g,""),cod=isEd?cod0:g("mun"),conta=g("conta");
     if(!compOk(comp))return e("Competência deve ser AAAACC (ex.: 202609).");
-    if(!cod)return e("Selecione o município.");
-    const mu=munOf(cod);if(!mu)return e("Município não encontrado na lista.");
+    if(!cod&&!isEd)return e("Selecione o município.");
+    const mu=munOf(cod)||(isEd?{municipio:old0.nome||cod}:null);if(!mu)return e("Município não encontrado na lista.");
     if(!conta)return e("Informe a conta contrato.");
     const intF=["qtdFat","qtdArr"],numF=["vlrFat","vlrArr","taxaCip","arrTaxaCip","consumoIp","valorFatIp","pda","valorTotalIp","saldo"];
     for(const k of numF){if(!numOk(g(k)))return e(`Valor inválido em “${IPCOLS.find(c=>c[1]===k)[0]}”. Use o formato 1.234,56.`)}
@@ -507,21 +532,86 @@ function novoRegistroIP(){
     if(g("valorTotalIp")==="")return e("Informe o valor total de IP.");
     if(g("saldo")==="")return e("Informe o saldo.");
     const old=S.ip[comp];
-    if((old?.rows||[]).some(r=>ipKey(r)===cod&&String(r.conta).trim()===conta))return e("Já existe registro desse município com essa conta contrato nesta competência.");
-    const o={};IPCOLS.forEach(([,k,t])=>{o[k]=t==="t"?"":0});
-    o.comp=comp;o.parceiro=cod;o.nome=g("nome")||mu.municipio;o.conta=conta;o.encontro=g("encontro");o.responsavel=g("responsavel");o.analise=g("analise").toUpperCase();
-    intF.forEach(k=>o[k]=Number(g(k)||0));numF.forEach(k=>o[k]=parseBR(g(k)));o.manual=true;
+    if((old?.rows||[]).some((r,i)=>i!==idx&&ipKey(r)===cod&&String(r.conta).trim()===conta))return e("Já existe registro desse município com essa conta contrato nesta competência.");
+    const o=isEd?{...old0}:{};if(!isEd)IPCOLS.forEach(([,k,t])=>{o[k]=t==="t"?"":0});
+    o.comp=comp;o.parceiro=isEd?old0.parceiro:cod;o.nome=g("nome")||mu.municipio;o.conta=conta;o.encontro=g("encontro");o.responsavel=g("responsavel");o.analise=g("analise").toUpperCase();
+    intF.forEach(k=>o[k]=Number(g(k)||0));numF.forEach(k=>o[k]=parseBR(g(k)));
+    if(isEd){
+      const cur=S.ip[comp]?.rows?.[idx];if(!cur||String(cur.conta).trim()!==String(old0.conta).trim())return e("O registro foi alterado por outra pessoa. Feche e abra novamente.");
+      const rows=old.rows.map((r,i)=>i===idx?o:r);
+      const nomes=new Set(String(old.arquivo||"").split("; ").filter(Boolean));nomes.add("Edição manual");
+      await S.db.doc("ip/"+comp).set({...old,comp,rows,arquivo:[...nomes].join("; "),em:Date.now(),por:S.me.id||""});
+      const pick=r=>{const x={};IPCOLS.forEach(([,k])=>{x[k]=r[k]});return x};
+      IPCOLS.forEach(([h,k])=>{if(!AUD_LAB[k])AUD_LAB[k]=h});
+      auditChange("IP","Edição de registro",`${mu.municipio} · ${comp} · conta ${old0.conta}`,pick(old0),pick(o));
+      toast(`Registro de ${mu.municipio} (${comp}) atualizado`);return;
+    }
+    o.manual=true;
     const nomes=new Set(String(old?.arquivo||"").split("; ").filter(Boolean));nomes.add("Inclusão manual");
     const doc={comp,rows:[...(old?.rows||[]),o],arquivo:[...nomes].join("; "),em:Date.now(),por:S.me.id||""};
     await S.db.doc("ip/"+comp).set(doc);
     audit("IP","Inclusão de registro",`${mu.municipio} · ${comp} · conta ${conta}`,null,{valorTotalIp:o.valorTotalIp,saldo:o.saldo,pda:o.pda,vlrArr:o.vlrArr});
     S.ui.ip.comp=comp;toast(`Registro incluído em ${mu.municipio} (${comp})`);
   }});
-  const upd=()=>{const c=$("#n_comp").value.replace(/\D/g,""),m=$("#n_mun").value;let h="";
+  const upd=()=>{if(isEd)return;const c=$("#n_comp").value.replace(/\D/g,""),m=$("#n_mun").value;let h="";
     if(compOk(c)&&!S.ip[c])h=`<div class="note warn">A competência <b>${esc(c)}</b> ainda não existe em IP: ela será criada com este registro.</div>`;
     else if(compOk(c)&&m){const n=(S.ip[c]?.rows||[]).filter(r=>ipKey(r)===m).length;if(n)h=`<div class="note">Este município já tem <b>${n}</b> registro(s) em ${esc(c)}; o novo será acrescentado (não substitui).</div>`}
     $("#n_info").innerHTML=h};
-  $("#n_comp").addEventListener("input",upd);$("#n_mun").addEventListener("change",()=>{const m=munOf($("#n_mun").value);if(m&&!$("#n_nome").value)$("#n_nome").placeholder=m.municipio;upd()});upd();
+  $("#n_comp").addEventListener("input",upd);
+  $("#n_mun").addEventListener("change",()=>{
+    const cod=$("#n_mun").value,m=munOf(cod);if(m&&!$("#n_nome").value)$("#n_nome").placeholder=m.municipio;upd();
+    if(isEd)return;
+    const c=cod&&cadastroIP(cod);
+    if(!c){$("#n_cad").innerHTML="";return}
+    $("#n_conta").value=c.conta;$("#n_encontro").value=c.encontro;$("#n_responsavel").value=c.responsavel;
+    const falta=[!c.conta&&"AGRUPADOR",!c.encontro&&"ENC_CONTAS",!c.responsavel&&"REGIÃO"].filter(Boolean);
+    $("#n_cad").innerHTML=`<div class="note${falta.length?" warn":""}">Conta contrato, encontro de contas e responsável preenchidos pelo cadastro do município (AGRUPADOR, ENC_CONTAS e REGIÃO).${falta.length?` Sem cadastro de: <b>${falta.join(", ")}</b> — informe manualmente ou complete em Configurações › Municípios.`:" Você pode ajustar."}</div>`});
+  upd();
+}
+
+/* --- comentários em células do IP (botão direito) e aba "Comentários IP" --- */
+const celIp=(r,k)=>`${r.comp}|${ipKey(r)}|${String(r.conta).trim()}|${k}`;
+const IPCOLNOME=k=>(GRID_IP.find(c=>c.k===k)||{}).h||k;
+function icomDe(cel){return S.icom.filter(c=>c.cel===cel).sort((a,b)=>a.em-b.em)}
+function icomListHTML(cel){const cs=icomDe(cel);resolveNames(cs.map(c=>c.por));
+  return cs.map(c=>`<div class="com"><span class="sub">${dt(c.em)} · ${esc(nameOf(c.por))}</span>${esc(c.texto).replace(/\n/g,"<br>")}</div>`).join("")||`<div class="sub">Nenhum comentário nesta célula ainda.</div>`}
+function refreshIpCom(){const el=$("#icList");if(el&&S.openIpCom)el.innerHTML=icomListHTML(S.openIpCom)}
+function ipComentar(tr,k){
+  const [comp,i,conta]=tr.dataset.ipr.split("|");const r=S.ip[comp]?.rows?.[Number(i)];
+  if(!r||String(r.conta).trim()!==conta)return toast("Registro não encontrado; atualize a tela.");
+  const cel=celIp(r,k),ed=can("editar")&&!!S.db;const mu=munOf(r.parceiro)?.municipio||r.nome;
+  const col=GRID_IP.find(c=>c.k===k)||{h:k},val=col.f?fmtCell(r[k],col.f):String(r[k]??"");
+  modal({wide:true,title:"Comentários da célula",ok:"Fechar",cancel:null,onClose:()=>{S.openIpCom=null},body:`<div class="note"><b>${esc(mu)}</b> · ${esc(comp)} · conta ${esc(conta)} · coluna <b>${esc(col.h)}</b> · valor <b>${esc(val)||"—"}</b></div>
+   <div class="coms" id="icList">${icomListHTML(cel)}</div>
+   ${ed?`<label>Novo comentário<textarea id="icTx" rows="3" placeholder="A data e a hora são registradas automaticamente"></textarea></label><div><button class="btn pri sm" id="icAdd">Adicionar comentário</button></div>`:""}<div class="err" id="icErr"></div>`});
+  S.openIpCom=cel;
+  $("#icAdd")?.addEventListener("click",async e=>{const b=e.currentTarget,tx=$("#icTx").value.trim();if(!tx){$("#icErr").textContent="Escreva o comentário.";return}
+    b.disabled=true;try{const id=uid();
+      await S.db.doc("ip_coment/"+id).set({id,cel,comp,parceiro:String(r.parceiro||""),municipio:mu,conta,campo:k,campoNome:col.h,valor:val,texto:tx,em:Date.now(),por:S.me.id||""});
+      audit("IP","Comentário em célula",`${mu} · ${comp} · conta ${conta} · ${col.h}`,null,{texto:tx});$("#icTx").value="";$("#icErr").textContent="";}
+    catch(er){$("#icErr").textContent="Erro: "+(er?.message||er)}b.disabled=false;$("#icTx").focus()});
+}
+function menuCel(x,y,tr,k){
+  fecharMenu();const n=S.icomN.get(celIp(S.ip[tr.dataset.ipr.split("|")[0]].rows[Number(tr.dataset.ipr.split("|")[1])],k))||0;
+  const m=document.createElement("div");m.id="ctxm";m.className="ctxm";
+  m.innerHTML=`<button data-a="add">💬 ${can("editar")?"Adicionar comentário":"Ver comentários"}${n?` (${n})`:""}</button>${n&&can("editar")?`<button data-a="ver">Ver comentários (${n})</button>`:""}<button data-a="aba">Abrir aba Comentários IP</button>`;
+  document.body.appendChild(m);m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+"px";m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+"px";
+  m.onclick=e=>{const a=e.target.dataset.a;fecharMenu();if(a==="add"||a==="ver")ipComentar(tr,k);if(a==="aba")location.hash="#ipcom"};
+}
+function fecharMenu(){document.getElementById("ctxm")?.remove()}
+function icomFiltered(){const f=S.ui.ic,q=norm(f.q);
+  return S.icom.filter(c=>(!f.comp||c.comp===f.comp)&&(!f.col||c.campo===f.col)&&(!q||norm([c.municipio,c.conta,c.texto,c.campoNome,c.parceiro].join(" ")).includes(q))).sort((a,b)=>b.em-a.em)}
+function viewIpCom(){
+  const f=S.ui.ic,all=S.icom,rows=icomFiltered();resolveNames(all.map(c=>c.por));
+  let h=`<div class="bar"><label>Competência<select id="icComp">${opts(uniq(all.map(c=>c.comp)).reverse(),f.comp,"Todas")}</select></label>
+   <label>Coluna<select id="icCol">${opts(uniq(all.map(c=>c.campo)).map(k=>k),f.col,"Todas").replace(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g,(m,v,r,t)=>v?`<option value="${v}"${r}>${esc(IPCOLNOME(v))}</option>`:m)}</select></label>
+   <label>Busca<input type="text" id="icQ" placeholder="Município, conta, texto…" value="${esc(f.q)}"></label><span class="sp"></span>
+   <span class="sub">Para comentar: botão direito em uma célula da aba IP.</span></div>`;
+  h+=`<div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Data</th><th>Autor</th><th>Competência</th><th>Município</th><th>Conta</th><th>Coluna</th><th>Valor</th><th>Comentário</th><th></th></tr></thead><tbody>`;
+  h+=rows.map(c=>`<tr><td>${dt(c.em)}</td><td>${esc(nameOf(c.por))}</td><td>${esc(c.comp)}</td><td>${esc(c.municipio)}</td><td>${esc(c.conta)}</td><td>${esc(c.campoNome||IPCOLNOME(c.campo))}</td><td>${esc(c.valor)}</td>
+    <td style="white-space:normal;min-width:260px;max-width:520px">${esc(c.texto).replace(/\n/g,"<br>")}</td>
+    <td><button class="btn sm" data-icgo="${esc(c.id)}">Ver no IP</button>${(can("admin")||c.por===S.me.id)&&can("editar")&&S.db?` <button class="btn sm" data-icdel="${esc(c.id)}">Excluir</button>`:""}</td></tr>`).join("")||`<tr><td colspan="9" class="empty">Nenhum comentário${all.length?" com esses filtros":" ainda"}.</td></tr>`;
+  return h+`</tbody></table></div></div>`;
 }
 
 /* --- exportação --- */
@@ -1060,7 +1150,7 @@ function auditSess(evento,detalhe){audWrite({tipo:"sessao",evento,detalhe:detalh
 function auDiff(a,b){a=a||{};b=b||{};const o={},n={};new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>{if(AUD_SKIP.has(k))return;const x=a[k],y=b[k];
   if(JSON.stringify(x??null)!==JSON.stringify(y??null)){if(x!==undefined&&x!=="")o[k]=x;if(y!==undefined&&y!=="")n[k]=y}});return[o,n]}
 function auditChange(aba,acao,ref,a,b){const [o,n]=auDiff(a,b);if(!Object.keys(o).length&&!Object.keys(n).length)return;audit(aba,acao,ref,a==null?null:o,b==null?null:n)}
-const MONEYK=/^(faturas|debitos|creditos|valor|valorAtual|valorCorrigido|entrada|valorTotalIp|saldo)$/;
+const MONEYK=/^(faturas|debitos|creditos|valor|valorAtual|valorCorrigido|entrada|valorTotalIp|saldo|vlrFat|vlrArr|arrTaxaCip|valorFatIp|pda|consumoIp)$/;
 function audTxt(o){if(o==null)return"";if(typeof o!=="object")return String(o);return Object.entries(o).map(([k,v])=>`${AUD_LAB[k]||k}: ${typeof v==="number"&&MONEYK.test(k)?fm(v):v==null?"—":v}`).join("; ")}
 function audRows(){const f=S.ui.au,q=norm(f.q),de=f.de?new Date(f.de+"T00:00:00").getTime():0,ate=f.ate?new Date(f.ate+"T23:59:59.999").getTime():Infinity;
   return S.aud.filter(a=>(a.tipo||"dados")===f.sub&&a.em>=de&&a.em<=ate&&(!f.user||a.uid===f.user)&&(!f.aba||a.aba===f.aba)&&(!f.acao||(f.sub==="sessao"?a.evento:a.acao)===f.acao)
@@ -1314,6 +1404,7 @@ const modalMsg=(t,b)=>modal({title:t,body:b,ok:"Fechar",cancel:null});
 /* ============ eventos (delegação) ============ */
 const M=$("#main");
 M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
+  if(id==="icComp"){S.ui.ic.comp=t.value;render();return}if(id==="icCol"){S.ui.ic.col=t.value;render();return}
   const map={fComp:"comp",fResp:"resp",fEnc:"enc",fAn:"an",fReg:"reg",fCig:"cigip"};
   if(map[id]){f[map[id]]=t.value;f.page=0;render();return}
   if(id==="ciOpen"){if(t.value){S.ui.ci.comp=t.value;S.ui.ci.userSet=true;subCip();render()}}
@@ -1339,15 +1430,24 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(t.dataset.perf){const u=t.dataset.perf,old=S.perfis[u];if(u===S.me.id){toast("Você não pode alterar o próprio perfil");render();return}S.db.doc("perfis/"+u).set({uid:u,perfil:t.value,em:Date.now()}).then(()=>{audit("Configurações","Alteração de perfil","Usuário",{perfil:PERFIS[old]||"padrão"},{perfil:PERFIS[t.value]},u);toast("Perfil atualizado")},er=>toast("Erro: "+(er?.message||er)))}
 });
 M.addEventListener("input",e=>{const t=e.target;
-  if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="ciQ"){S.ui.ci.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
+  if(t.id==="fQ"){S.ui.ip.q=t.value;S.ui.ip.page=0;render()}else if(t.id==="prQ"){S.ui.pr.q=t.value;render()}else if(t.id==="paQ"){S.ui.pa.q=t.value;render()}else if(t.id==="ciQ"){S.ui.ci.q=t.value;render()}else if(t.id==="icQ"){S.ui.ic.q=t.value;render()}else if(t.id==="auQ"){S.ui.au.q=t.value;render()}else if(t.id==="cdQ"){S.ui.cd.q=t.value;S.ui.cd.focus=null;render()}else if(t.id==="coQ"){S.ui.co.q=t.value;S.ui.co.focus=null;render()}
   else if(t.id==="uSearch")userSearch(t.value);
   else if(t.id==="uFiltro"){(S.ui.usr||(S.ui.usr={q:"",perfil:""})).q=t.value;render()}
   else if(t.classList.contains("cell"))t.classList.add("dirty");
 });
 M.addEventListener("focusout",e=>{const t=e.target;if(t.classList?.contains("cell")&&t.classList.contains("dirty")){if(t.dataset.cip)saveCip(t.dataset.cip,t.value);else savePredio(t.dataset.cod,t.dataset.f,t.value)}});
+M.addEventListener("dblclick",e=>{const tr=e.target.closest("tr[data-ipr]");if(!tr||e.target.closest("button,a,input,select"))return;
+  if(!can("importar")||!S.db)return;const [c,i,ct]=tr.dataset.ipr.split("|");getSelection()?.removeAllRanges();novoRegistroIP({comp:c,i:Number(i),conta:ct})});
+M.addEventListener("contextmenu",e=>{const td=e.target.closest("td[data-c]"),tr=td&&td.closest("tr[data-ipr]");if(!tr||S.ui.tab!=="ip")return;
+  e.preventDefault();menuCel(e.clientX,e.clientY,tr,td.dataset.c)});
+document.addEventListener("click",e=>{if(!e.target.closest("#ctxm"))fecharMenu()});addEventListener("wheel",fecharMenu,{passive:true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenu()});
 M.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("cell"))e.target.blur()});
 M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data-hit]");if(!t)return;const id=t.id;
   if(t.tagName==="TH"&&t.dataset.k){const f=S.ui.ip;f.dir=f.sort===t.dataset.k?-f.dir:1;f.sort=t.dataset.k;render();return}
+  if(t.dataset.iped){const tr=t.closest("tr[data-ipr]");if(tr){const [c,i,ct]=tr.dataset.ipr.split("|");novoRegistroIP({comp:c,i:Number(i),conta:ct})}return}
+  if(t.dataset.icgo){const c=S.icom.find(x=>x.id===t.dataset.icgo);if(c){Object.assign(S.ui.ip,{comp:c.comp,q:c.municipio,resp:"",enc:"",an:"",reg:"",cigip:"",page:0});location.hash="#ip"}return}
+  if(t.dataset.icdel){const c=S.icom.find(x=>x.id===t.dataset.icdel);if(c)modal({title:"Excluir comentário",body:`Excluir o comentário de ${esc(nameOf(c.por))} em <b>${esc(c.municipio)}</b> (${esc(c.campoNome||c.campo)})? Esta ação não pode ser desfeita.`,ok:"Excluir",danger:true,onOk:async()=>{await S.db.doc("ip_coment/"+c.id).delete();audit("IP","Exclusão de comentário",`${c.municipio} · ${c.comp} · conta ${c.conta} · ${c.campoNome||c.campo}`,{texto:c.texto},null);toast("Comentário excluído")}});return}
   if(t.tagName==="TH"&&t.dataset.pk){const f=S.ui.pr;f.dir=f.sort===t.dataset.pk?-f.dir:1;f.sort=t.dataset.pk;render();return}
   if(id==="fClr"){Object.assign(S.ui.ip,{resp:"",enc:"",an:"",reg:"",cigip:"",q:"",page:0});render()}
   else if(id==="ipImp")$("#ipFile").click();else if(id==="prImp")$("#prFile").click();else if(id==="munImp")$("#munFile").click();else if(id==="munAgr")preencherAgrupador();else if(id==="munNew")editarMun();else if(t.dataset.munedit)editarMun(t.dataset.munedit);
