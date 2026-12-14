@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>try{if(localStorage.getItem("gfa_tema")==="escuro")document.documentElement.setAttribute("data-tema","escuro")}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="gfa-ambiente" content="producao">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,10 +9,10 @@
 <meta name="claude:search" content="Aplicação web para importar planilhas de iluminação pública (XLSX ou CSV), filtrar os dados num grid e gerar relatórios. Inclui cadastro de parcelamentos com encerramento por perfil e confirmação por senha, registro de correções com comentários, e relatório consolidado de PP (prédios públicos) por competência e município. Interface em abas, tabelas densas, exportação CSV/XLSX.">
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1b2430;--muted:#5d6b7c;--line:#e2e6ec;--accent:#0f6e8c;--accent-soft:#e3f1f5;--ok:#1d7a46;--ok-soft:#e4f4ea;--bad:#b3261e;--bad-soft:#fbe9e7;--warn:#8a5a00;--warn-soft:#fff3d6;--row:#fafbfc}
-@media (prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1a2028;--ink:#e6ebf1;--muted:#93a1b2;--line:#2b333e;--accent:#4db3d1;--accent-soft:#16323c;--ok:#5cc98a;--ok-soft:#173a26;--bad:#f08178;--bad-soft:#3d1c1a;--warn:#f0c060;--warn-soft:#3a2e12;--row:#1e252e}}
+:root[data-tema="escuro"]{--bg:#12161c;--panel:#1a2028;--ink:#e6ebf1;--muted:#93a1b2;--line:#2b333e;--accent:#4db3d1;--accent-soft:#16323c;--ok:#5cc98a;--ok-soft:#173a26;--bad:#f08178;--bad-soft:#3d1c1a;--warn:#f0c060;--warn-soft:#3a2e12;--row:#1e252e}
 *{box-sizing:border-box}html,body{margin:0}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 button,input,select,textarea{font:inherit;color:inherit}
-:root{color-scheme:light}@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
+:root{color-scheme:light}:root[data-tema="escuro"]{color-scheme:dark}
 .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -35,10 +36,10 @@ nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
   <h1>GFA</h1>
   <nav class="tabs" id="tabs">
     <a href="#ip" data-t="ip">IP</a>
-    <a href="#ipcom" data-t="ipcom">Comentários IP</a>
+    <a href="#ipcom" data-t="ipcom">IP-Comentários</a>
     <a href="#predios" data-t="predios">PP</a>
+    <a href="#correcoes" data-t="correcoes">PP-Correções</a>
     <a href="#cip" data-t="cip">CIP</a>
-    <a href="#correcoes" data-t="correcoes">PP Correções</a>
     <a href="#parcelamentos" data-t="parcelamentos">Parcelamentos</a>
     <a href="#creditos-debitos" data-t="creditos-debitos">Créditos/Débitos</a>
     <a href="#config" data-t="config">Configurações</a>
@@ -281,6 +282,7 @@ async function init(){
   db.collection("lancamentos").onSnapshot(q=>{S.lanc=q.docs.map(d=>({...d.data()}));S.loaded.lanc=true;render();},fail);
   db.collection("correcoes").onSnapshot(q=>{S.corr=q.docs.map(d=>({...d.data()}));S.loaded.corr=true;render();},fail);
   db.collection("comentarios").onSnapshot(q=>{S.coment=q.docs.map(d=>({...d.data()}));render();if(S.openCom)refreshComList();},fail);
+  db.doc("config/pre_usuarios").onSnapshot(d=>{S.preUsers=d.exists?(d.data().items||[]):[];render();},()=>{});
   db.collection("ip_coment").onSnapshot(q=>{S.icom=q.docs.map(d=>({...d.data()}));S.icomN=new Map();S.icom.forEach(c=>S.icomN.set(c.cel,(S.icomN.get(c.cel)||0)+1));render();if(S.openIpCom)refreshIpCom();},()=>{});
   db.collection("perfis").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.uid]=x.perfil});S.perfis=o;computePerfil();render();},()=>{});
 }
@@ -323,6 +325,7 @@ addEventListener("hashchange",()=>{route();render()});
 let renderQ=false;
 function render(){if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{renderQ=false;doRender()})}
 function doRender(){
+  setTimeout(aplicarPre,0);
   const m=$("#main"),t=S.ui.tab;
   if(S.me.perfil==="bloqueado"){m.innerHTML=`<div class="card empty" style="padding:40px"><b>Acesso bloqueado.</b><br>Seu usuário foi bloqueado no GFA. Fale com um administrador.</div>`;return}
   const keepFocus=document.activeElement&&document.activeElement.id;const selS=document.activeElement?.selectionStart;
@@ -471,7 +474,8 @@ async function importIP(files){
       Object.values(grp[c]).forEach(g=>nomes.add(g.arq));
       const doc={comp:c,rows:[...mant,...novos(c)],arquivo:[...nomes].join("; "),em:Date.now(),por:S.me.id||""};
       if(S.db)await S.db.doc("ip/"+c).set(doc);else S.ip[c]=doc;
-      audit("IP",old?"Importação em competência existente":"Importação","Competência "+c,old?ipResumo(old):null,ipResumo(doc));
+      const arqs=[...new Set(Object.values(grp[c]).map(g=>g.arq).filter(Boolean))];
+      audit("IP",old?"Importação em competência existente":"Importação","Competência "+c+(arqs.length?" · arquivo"+(arqs.length>1?"s":"")+": "+arqs.join("; "):""),old?ipResumo(old):null,ipResumo(doc));
       conf.filter(x=>x.c===c).forEach(x=>audit("IP","Substituição de município",`Competência ${c} · ${x.nome}`,{linhas:x.old.length,valorTotalIp:ipSoma(x.old,"valorTotalIp"),saldo:ipSoma(x.old,"saldo")},{linhas:x.nw.length,valorTotalIp:ipSoma(x.nw,"valorTotalIp"),saldo:ipSoma(x.nw,"saldo"),arquivo:x.arq}));
     }
     S.ui.ip.comp=comps[comps.length-1];toast(`${rowsAll.length} linhas importadas${conf.length?` (${conf.length} município(s) substituído(s))`:""}`);render();
@@ -594,7 +598,7 @@ function ipComentar(tr,k){
 function menuCel(x,y,tr,k){
   fecharMenu();const n=S.icomN.get(celIp(S.ip[tr.dataset.ipr.split("|")[0]].rows[Number(tr.dataset.ipr.split("|")[1])],k))||0;
   const m=document.createElement("div");m.id="ctxm";m.className="ctxm";
-  m.innerHTML=`<button data-a="add">💬 ${can("editar")?"Adicionar comentário":"Ver comentários"}${n?` (${n})`:""}</button>${n&&can("editar")?`<button data-a="ver">Ver comentários (${n})</button>`:""}<button data-a="aba">Abrir aba Comentários IP</button>`;
+  m.innerHTML=`<button data-a="add">💬 ${can("editar")?"Adicionar comentário":"Ver comentários"}${n?` (${n})`:""}</button>${n&&can("editar")?`<button data-a="ver">Ver comentários (${n})</button>`:""}<button data-a="aba">Abrir aba IP-Comentários</button>`;
   document.body.appendChild(m);m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+"px";m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+"px";
   m.onclick=e=>{const a=e.target.dataset.a;fecharMenu();if(a==="add"||a==="ver")ipComentar(tr,k);if(a==="aba")location.hash="#ipcom"};
 }
@@ -748,7 +752,7 @@ async function importPredios(file){
     for(const it of items){
       const ref=S.db.doc(`predios/${it.comp}_${it.cod}`);let cur={};
       if(it.comp===Number(S.ui.pr.comp))cur=S.predios[it.cod]||{};else{try{const s=await ref.get();if(s.exists)cur=s.data()}catch(e){}}
-      auditChange("PP","Importação de faturas",`${it.municipio} · ${it.comp}`,{faturas:cur.faturas??0},{faturas:it.fat??cur.faturas??0});
+      auditChange("PP","Importação de faturas",`${it.municipio} · ${it.comp} · arquivo: ${file.name}`,{faturas:cur.faturas??0},{faturas:it.fat??cur.faturas??0});
       await ref.set({comp:it.comp,cod:it.cod,faturas:it.fat??cur.faturas??0,debitos:it.deb??cur.debitos??0,creditos:it.cred??cur.creditos??0,obs:cur.obs||"",em:Date.now(),por:S.me.id||""});n++;
     }
     toast(n+" municípios atualizados");
@@ -1045,7 +1049,7 @@ function corrComments(id){const c=S.corr.find(x=>x.id===id);if(!c)return;const e
 function corrList(comp,cod){const cs=corrDe(comp,cod),m=munOf(cod);
   modal({wide:true,title:`Correções · ${m?.municipio||cod} · ${comp}`,ok:"Fechar",cancel:null,body:`<table class="g"><thead><tr><th>UC/CC</th><th class="num">Valor atual</th><th class="num">Valor corrigido</th><th class="num">Diferença</th><th>Registrado em</th><th class="num">Coment.</th><th></th></tr></thead><tbody>
    ${cs.map(c=>`<tr><td>${esc(c.uc)}</td><td class="num">${fm(c.valorAtual)}</td><td class="num">${fmo(c.valorCorrigido)}</td><td class="num">${fmo(difC(c))}</td><td>${dt(c.criadoEm)}</td><td class="num">${comDe(c.id).length}</td>
-   <td><button class="lnk" data-goco="${esc(c.id)}">Abrir em PP Correções</button></td></tr>`).join("")}</tbody></table>`});
+   <td><button class="lnk" data-goco="${esc(c.id)}">Abrir em PP-Correções</button></td></tr>`).join("")}</tbody></table>`});
   $("#modalRoot").querySelectorAll("[data-goco]").forEach(b=>b.addEventListener("click",()=>{S.ui.co.focus=b.dataset.goco;S.ui.co.comp="";S.ui.co.q="";$("#modalRoot").innerHTML="";
     if(location.hash==="#correcoes")render();else location.hash="correcoes";}));
 }
@@ -1198,10 +1202,10 @@ const PRINT={
   pr:{t:()=>"PP · competência "+S.ui.pr.comp,ui:"pr",reset:{q:"",reg:"",cigip:"",only:false},data:()=>predExportData(),fn:"PP",note:"A competência selecionada é mantida."},
   ci:{t:()=>"CIP · competência "+S.ui.ci.comp,ui:"ci",reset:{q:"",reg:"",sit:"",enc:""},data:()=>cipExportData(),fn:"CIP",note:"A competência selecionada é mantida."},
   pa:{t:()=>"Parcelamentos",ui:"pa",reset:{tipo:"",st:"",q:""},data:()=>parcExport(),fn:"PARCELAMENTOS"},
-  co:{t:()=>"PP Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
+  co:{t:()=>"PP-Correções",ui:"co",reset:{comp:"",q:""},data:()=>corrExport(),fn:"CORRECOES"},
   cd:{t:()=>"Créditos/Débitos",ui:"cd",reset:{comp:"",tipo:"",q:""},data:()=>lancExport(),fn:"CREDITOS_DEBITOS"},
   au:{t:()=>"Auditagem · "+(S.ui.au.sub==="sessao"?"sessões":"dados"),ui:"au",reset:{de:"",ate:"",user:"",aba:"",acao:"",q:""},data:()=>audExport(),fn:"AUDITAGEM"}};
-const PRINT_CFG_KEYS={ip:"IP",pr:"PP"};
+const PRINT_CFG_KEYS={ip:"IP",pr:"PP",ci:"CIP"};
 const printCols=k=>PRINT[k].data().cols;
 function applyPrintCols(k,d){const sel=S.printCfg[k];if(!Array.isArray(sel)||!sel.length)return d;
   const idx=d.cols.map((c,i)=>sel.includes(c)?i:-1).filter(i=>i>=0);if(!idx.length)return d;
@@ -1252,6 +1256,36 @@ function permMatriz(){const ps=["consulta","operador","gestor","administrador"];
   return`<div class="card"><table class="g"><thead><tr><th>Permissão</th>${ps.map(p=>`<th style="text-align:center">${PERFIS[p]}</th>`).join("")}</tr></thead><tbody>
   ${PERM_MATRIZ.map(([l,ok])=>`<tr><td>${esc(l)}</td>${ps.map(p=>`<td style="text-align:center">${ok.includes(p)?'<b style="color:#1a7f37">✓</b>':'<span class="zero">—</span>'}</td>`).join("")}</tr>`).join("")}
   <tr><td>Bloqueado</td><td colspan="4" class="sub" style="text-align:center">sem acesso a nenhuma aba</td></tr></tbody></table></div>`}
+/* Pré-cadastro: contas são da plataforma, então o administrador cadastra nome + perfil; o perfil é aplicado
+   automaticamente quando uma pessoa com esse nome acessa o sistema (sem perfil e sem ambiguidade). */
+function criarUsuario(){
+  if(!can("admin")||!S.db)return;
+  const perfs=["consulta","operador","gestor"];
+  modal({title:"Criar usuário",ok:"Criar",body:`<div class="sub">O usuário é uma conta da plataforma: informe o nome <b>exatamente como aparece</b> na conta da pessoa. Ao acessar o sistema pela primeira vez, ela recebe o perfil abaixo automaticamente (o perfil Administrador deve ser atribuído por busca).</div>
+   <div class="row"><label>Nome completo<input type="text" id="cuNome" data-req autocomplete="off"></label>
+   <label>Perfil<select id="cuPerfil">${perfs.map(k=>`<option value="${k}"${k==="operador"?" selected":""}>${PERFIS[k]}</option>`).join("")}</select></label></div><div class="err" id="cuErr"></div>`,
+   onOk:async()=>{
+    const e=t=>{$("#cuErr").textContent=t;return false};
+    const nome=$("#cuNome").value.trim().replace(/\s+/g," ");if(nome.length<3)return e("Informe o nome completo.");
+    if((S.preUsers||[]).some(p=>norm(p.nome)===norm(nome)))return e("Já existe um pré-cadastro com esse nome.");
+    const ex=usuariosLista().find(u=>S.names[u.id]&&norm(S.names[u.id])===norm(nome));if(ex)return e("Já existe usuário com esse nome na lista.");
+    const perfil=$("#cuPerfil").value,item={id:uid(),nome,perfil,em:Date.now(),por:S.me.id||""};
+    await S.db.doc("config/pre_usuarios").set({items:[...(S.preUsers||[]),item],em:Date.now()});
+    audit("Configurações","Pré-cadastro de usuário",nome,null,{perfil:PERFIS[perfil]});toast("Usuário pré-cadastrado");
+  }});
+  setTimeout(()=>$("#cuNome")?.focus(),50);
+}
+async function aplicarPre(){
+  if(S.preBusy||!S.db||!can("admin")||!(S.preUsers||[]).length)return;
+  const ids=Object.keys(S.acessos).filter(i=>i!==S.me.id&&!S.perfis[i]);if(!ids.length)return;
+  const falta=ids.filter(i=>!(i in S.names));if(falta.length){resolveNames(falta);return}
+  const feitos=[];
+  for(const p of S.preUsers){const ms=ids.filter(i=>S.names[i]&&norm(S.names[i])===norm(p.nome));if(ms.length===1&&!feitos.some(f=>f.uid===ms[0]))feitos.push({p,uid:ms[0]})}
+  if(!feitos.length)return;S.preBusy=true;
+  try{for(const f of feitos){await S.db.doc("perfis/"+f.uid).set({uid:f.uid,perfil:f.p.perfil,em:Date.now()});audit("Configurações","Pré-cadastro aplicado",f.p.nome,null,{perfil:PERFIS[f.p.perfil]},f.uid)}
+    await S.db.doc("config/pre_usuarios").set({items:S.preUsers.filter(p=>!feitos.some(f=>f.p.id===p.id)),em:Date.now()})}
+  catch(e){console.error(e)}finally{S.preBusy=false}
+}
 function usuariosLista(){
   const ids=new Set([...Object.keys(S.perfis),...Object.keys(S.senhasIdx),...Object.keys(S.acessos)]);if(S.me.id)ids.add(S.me.id);
   return[...ids].filter(Boolean).map(i=>{const atr=S.perfis[i];const own=i===S.me.id&&S.me.owner;
@@ -1267,7 +1301,7 @@ function viewUsuarios(){
   return`<div style="max-width:1150px">
   <div class="sec-title"><h2>Usuários e perfis</h2><span class="sub">${all.length} usuário(s) conhecido(s) · ${Object.keys(PERFIS).map(k=>`${PERFIS[k]}: ${cnt(k)}`).join(" · ")} · Padrão: ${cnt("padrão")}</span></div>
   <div class="card pad" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative">
-    <b>Adicionar usuário</b><input type="text" id="uSearch" placeholder="Buscar pessoa por nome…" style="flex:1;min-width:220px">
+    <button class="btn pri sm" id="uCreate">Criar usuário</button><b>Adicionar existente</b><input type="text" id="uSearch" placeholder="Buscar pessoa por nome…" style="flex:1;min-width:220px">
     <label class="sub">com perfil <select id="uNovoPerfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${(S.ui.usrNovo||"operador")===k?" selected":""}>${v}</option>`).join("")}</select></label>
     <div id="uHits"></div></div>
   <div class="card" style="margin-top:12px">
@@ -1275,6 +1309,7 @@ function viewUsuarios(){
     <select id="uFiltroPerfil"><option value="">Todos os perfis</option>${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}"${U.perfil===k?" selected":""}>${v}</option>`).join("")}<option value="padrão"${U.perfil==="padrão"?" selected":""}>Padrão (sem atribuição)</option></select>
     <span class="sub">${rows.length} exibido(s)</span></div>
    <table class="g"><thead><tr><th>Usuário</th><th>Perfil</th><th>Origem</th><th>Senha de confirmação</th><th>Último acesso</th><th></th></tr></thead><tbody>
+   ${(S.preUsers||[]).filter(p=>(!q||norm(p.nome).includes(q))&&(!U.perfil||U.perfil===p.perfil)).map(p=>`<tr style="opacity:.85"><td>${esc(p.nome)} <span class="badge warn">pendente</span></td><td><span class="badge">${esc(PERFIS[p.perfil])}</span></td><td class="sub">pré-cadastro · aguardando o 1º acesso</td><td class="sub">—</td><td class="sub">—</td><td style="text-align:right"><button class="btn sm danger" data-prerm="${esc(p.id)}">Remover</button></td></tr>`).join("")}
    ${rows.map(u=>{const self=u.id===S.me.id;const lock=u.own||self;
      return`<tr${u.perfil==="bloqueado"?' style="opacity:.65"':""}><td>${esc(u.nome)}${self?' <span class="sub">(você)</span>':""}</td>
      <td>${lock?`<span class="badge">${esc(PERFIS[u.perfil]||"Padrão")}</span>`:`<select data-perf="${esc(u.id)}">${u.atr?"":'<option value="" selected>Padrão</option>'}${opts(S.perfis[u.id])}</select>`}</td>
@@ -1286,6 +1321,9 @@ function viewUsuarios(){
    <div class="pad sub">Usuários sem perfil atribuído recebem o padrão: Operador se podem editar o artefato, Consulta se só visualizam. O dono é sempre Administrador. Você não pode alterar o próprio perfil. Usuários aparecem aqui ao receberem perfil, definirem senha ou acessarem o sistema.</div></div>
   <div class="sec-title"><h2>Permissões por perfil</h2></div>${permMatriz()}</div>`;
 }
+const temaAtual=()=>document.documentElement.getAttribute("data-tema")==="escuro"?"escuro":"claro";
+function setTema(v){if(v==="escuro")document.documentElement.setAttribute("data-tema","escuro");else document.documentElement.removeAttribute("data-tema");
+  try{v==="escuro"?localStorage.setItem("gfa_tema","escuro"):localStorage.removeItem("gfa_tema")}catch(e){}}
 function viewConfig(){
   const adm=can("admin")&&!!S.db;
   const ids=Object.keys(S.perfis);resolveNames(ids);
@@ -1307,6 +1345,11 @@ function viewConfig(){
    <div class="card pad">Perfil: <span class="badge">${PERFIS[S.me.perfil]}</span>${S.me.owner?' <span class="sub">(dono do artefato)</span>':""}${S.perfis[S.me.id]?"":' <span class="sub">(perfil padrão)</span>'}
    <ul class="tight sub" style="margin-top:8px">${PERM_MATRIZ.map(([l,ps])=>`<li>${ps.includes(S.me.perfil)?"✓":"✗"} ${esc(l)}</li>`).join("")}</ul>
     ${S.db&&S.me.id?`<button class="btn sm" id="myPw">Definir / alterar minha senha de confirmação</button>`:""}</div>
+   <div class="sec-title"><h2>Aparência</h2></div>
+   <div class="card pad"><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><b>Tema</b>
+    <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="tema" value="claro"${temaAtual()==="claro"?" checked":""}> Claro (padrão)</label>
+    <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="tema" value="escuro"${temaAtual()==="escuro"?" checked":""}> Escuro</label></div>
+    <div class="sub" style="margin-top:6px">A escolha vale para este navegador.</div></div>
    <div class="sec-title"><h2>Permissões por perfil</h2></div>${permMatriz()}</div>`;
   else if(sub==="impressao")h+=`<div style="max-width:1100px">
    <div class="sec-title"><h2>Colunas para impressão</h2><span class="sub">${adm?"vale para todos os usuários":"definidas pelo administrador"}</span></div>
@@ -1404,6 +1447,7 @@ const modalMsg=(t,b)=>modal({title:t,body:b,ok:"Fechar",cancel:null});
 /* ============ eventos (delegação) ============ */
 const M=$("#main");
 M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
+  if(t.name==="tema"){setTema(t.value);render();return}
   if(id==="icComp"){S.ui.ic.comp=t.value;render();return}if(id==="icCol"){S.ui.ic.col=t.value;render();return}
   const map={fComp:"comp",fResp:"resp",fEnc:"enc",fAn:"an",fReg:"reg",fCig:"cigip"};
   if(map[id]){f[map[id]]=t.value;f.page=0;render();return}
@@ -1479,7 +1523,8 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="paNew")parcForm();
   else if(t.dataset.edit)parcForm(S.parc.find(p=>p.id===t.dataset.edit));
   else if(t.dataset.enc)encerrar(t.dataset.enc);
-  else if(id==="myPw")setMyPw();
+  else if(id==="myPw")setMyPw();else if(id==="uCreate")criarUsuario();
+  else if(t.dataset.prerm){const p=(S.preUsers||[]).find(x=>x.id===t.dataset.prerm);if(p)modal({title:"Remover pré-cadastro",body:`Remover o pré-cadastro de <b>${esc(p.nome)}</b> (${esc(PERFIS[p.perfil])})?`,ok:"Remover",danger:true,onOk:async()=>{await S.db.doc("config/pre_usuarios").set({items:S.preUsers.filter(x=>x.id!==p.id),em:Date.now()});audit("Configurações","Remoção de pré-cadastro",p.nome,{perfil:PERFIS[p.perfil]},null);toast("Pré-cadastro removido")}})}
   else if(t.dataset.corrlist){const [c,cod]=t.dataset.corrlist.split("|");corrList(c,cod)}
   else if(id==="coNew")corrForm();
   else if(id==="cdNew")lancForm();
