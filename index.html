@@ -179,7 +179,7 @@ const S={db:null,user:null,dl:null,
   me:{id:null,owner:false,perfil:"consulta",canWrite:null},
   mun:[],munBy:new Map(),munByName:new Map(),
   ip:{},parc:[],perfis:{},predios:{},predUnsub:null,predComp:null,names:{},
-  corr:[],coment:[],openCom:null,icom:[],icomN:new Map(),
+  tpl:{},corr:[],coment:[],openCom:null,icom:[],icomN:new Map(),
   lanc:[],senhasIdx:{},acessos:{},ppComps:{},ppLoaded:false,cipComps:{},cipLoaded:false,cipDocs:{},printCfg:{},aud:[],audSub:false,audLoaded:false,sessId:Math.random().toString(36).slice(2,10),
   loaded:{mun:false,ip:false,parc:false,corr:false,lanc:false},
   ui:{tab:"ip",ic:{comp:"",col:"",q:""},ip:{comp:"",resp:"",enc:"",an:"",reg:"",cigip:"",q:"",sort:"municipio",dir:1,page:0},
@@ -282,6 +282,7 @@ async function init(){
   db.collection("lancamentos").onSnapshot(q=>{S.lanc=q.docs.map(d=>({...d.data()}));S.loaded.lanc=true;render();},fail);
   db.collection("correcoes").onSnapshot(q=>{S.corr=q.docs.map(d=>({...d.data()}));S.loaded.corr=true;render();},fail);
   db.collection("comentarios").onSnapshot(q=>{S.coment=q.docs.map(d=>({...d.data()}));render();if(S.openCom)refreshComList();},fail);
+  db.doc("templates/ip").onSnapshot(d=>{S.tpl.ip=d.exists?d.data():{};if(S.ui.tab==="config"&&S.ui.cfg==="templates")render();},()=>{});
   db.doc("config/pre_usuarios").onSnapshot(d=>{S.preUsers=d.exists?(d.data().items||[]):[];render();},()=>{});
   db.collection("ip_coment").onSnapshot(q=>{S.icom=q.docs.map(d=>({...d.data()}));S.icomN=new Map();S.icom.forEach(c=>S.icomN.set(c.cel,(S.icomN.get(c.cel)||0)+1));render();if(S.openIpCom)refreshIpCom();},()=>{});
   db.collection("perfis").onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();o[x.uid]=x.perfil});S.perfis=o;computePerfil();render();},()=>{});
@@ -408,17 +409,115 @@ const encSN=v=>{const t=norm(v);return/^(N|NAO|SEM)\b/.test(t)?"N":/^(S|SIM|ENCO
 const ENC_TXT={S:"ENCONTRO DE CONTAS",N:"SEM ENCONTRO"};
 const ipKey=r=>String(r.parceiro||"").trim()||String(r.nome||"").trim();
 const ipSoma=(rs,k)=>Math.round(rs.reduce((s,r)=>s+(r[k]||0),0)*100)/100;
+/* ============ Templates de dados ============
+   Um template descreve os campos esperados de um tipo de planilha (nome, tipo, obrigatório, nomes aceitos).
+   Na importação, as colunas encontradas são associadas aos campos: por nome exato, nome aceito (padrão ou
+   aprendido), equivalência (VLR = VALOR) ou semelhança (pede confirmação). Associações confirmadas à mão
+   são aprendidas e reutilizadas nas próximas planilhas. Hoje há o template "IP". */
+const REQ_IP=new Set(["comp","parceiro","conta","valorTotalIp","saldo"]);
+const ALIAS_IP={
+ comp:["COMPETENCIA","COMP","MES REF","MES REFERENCIA","REFERENCIA","MES/ANO"],
+ parceiro:["PARCEIRO","PARCEIRO DE NEGOCIO","COD PARC","COD_PARC","COD PARCEIRO","CODIGO PARCEIRO"],
+ nome:["MUNICIPIO","CLIENTE","NOME PARCEIRO"],
+ conta:["CONTA","CONTRATO","CONTA DO CONTRATO","AGRUPADOR"],
+ encontro:["ENCONTRO","ENC CONTAS","ENC_CONTAS"],
+ responsavel:["RESP"],
+ taxaCip:["TAXA DE CIP","TX CIP"],
+ consumoIp:["CONSUMO IP","CONSUMO FATURADO"],
+ valorTotalIp:["VALOR TOTAL","TOTAL IP"],
+ saldo:["SALDO IP"],analise:["ANÁLISE","OBSERVACAO","OBS"]};
+const TEMPLATES={ip:{id:"ip",nome:"IP — Consorciados",cols:IPCOLS,req:REQ_IP,alias:ALIAS_IP}};
+function tplDef(id="ip"){
+  const t=TEMPLATES[id],ap=(S.tpl[id]&&S.tpl[id].aprendidos)||{};
+  return{id,nome:t.nome,fields:t.cols.map(([label,key,type])=>({key,label,type,req:t.req.has(key),padrao:t.alias[key]||[],aprendidos:ap[key]||[],alias:[...(t.alias[key]||[]),...(ap[key]||[])]}))};
+}
+const TPL_SIN={VLR:"VALOR",QTDE:"QTD",QUANT:"QTD",QUANTIDADE:"QTD",CLI:"CLIENTES",CLIENTE:"CLIENTES",FAT:"FATURADO",FATURADOS:"FATURADO",FATURADA:"FATURADO",ARREC:"ARR",ARRECADADO:"ARR",ARRECADACAO:"ARR",ARRECADADOS:"ARR"};
+const TPL_STOP=new Set(["DE","DA","DO","DAS","DOS","E","A","O"]);
+const tplToks=x=>norm(x).replace(/[^A-Z0-9 ]/g," ").split(/\s+/).filter(t=>t&&!TPL_STOP.has(t)).map(t=>TPL_SIN[t]||t);
+function tplSim(a,b){const A=new Set(tplToks(a)),B=new Set(tplToks(b));if(!A.size||!B.size)return 0;let i=0;A.forEach(t=>{if(B.has(t))i++});return i/Math.max(A.size,B.size)}
+/* associa colunas aos campos → {chave:{idx,kind,score}}; kind: exato | alias | equivalente | aproximado */
+function tplMatch(tpl,hdr){
+  const nh=hdr.map(norm),map={},used=new Set();
+  const take=(f,i,kind,score)=>{map[f.key]={idx:i,kind,score};used.add(i)};
+  tpl.fields.forEach(f=>{const i=nh.findIndex((h,j)=>h&&!used.has(j)&&h===norm(f.label));if(i>=0)take(f,i,"exato",1)});
+  tpl.fields.forEach(f=>{if(map[f.key])return;const al=f.alias.map(norm);const i=nh.findIndex((h,j)=>h&&!used.has(j)&&al.includes(h));if(i>=0)take(f,i,"alias",1)});
+  tpl.fields.forEach(f=>{if(map[f.key])return;const nomes=[f.label,...f.alias];
+    const i=nh.findIndex((h,j)=>h&&!used.has(j)&&nomes.some(n=>tplSim(n,h)===1));if(i>=0)take(f,i,"equivalente",1)});
+  const c=[];tpl.fields.forEach(f=>{if(map[f.key])return;nh.forEach((h,j)=>{if(!h||used.has(j))return;
+    const sc=Math.max(...[f.label,...f.alias].map(n=>tplSim(n,h)));if(sc>=0.6)c.push({f,j,sc})})});
+  c.sort((x,y)=>y.sc-x.sc).forEach(({f,j,sc})=>{if(!map[f.key]&&!used.has(j))take(f,j,"aproximado",sc)});
+  return map;
+}
+/* localiza a linha de cabeçalho: a que reconhece mais campos (≥3 sem depender de semelhança) */
+function findHeaderTpl(sheets,tpl){
+  let best=null;
+  for(const sh of sheets)for(let i=0;i<Math.min(sh.rows.length,40);i++){
+    const hdr=sh.rows[i].map(v=>String(v??"").trim());if(hdr.filter(Boolean).length<3)continue;
+    const map=tplMatch(tpl,hdr),ms=Object.values(map),firm=ms.filter(m=>m.kind!=="aproximado").length;
+    const sc=firm*10+(ms.length-firm);
+    if(firm>=3&&(!best||sc>best.sc))best={sheet:sh,idx:i,hdr,map,sc};
+  }
+  return best;
+}
+const TPL_KIND={exato:["ok","exato"],alias:["ok","nome aceito"],equivalente:["ok","equivalente"],aproximado:["warn","confirmar"],manual:["ok","manual"]};
+const tplAmostra=(hd,idx)=>{if(idx<0)return"";const out=[];for(let r=hd.idx+1;r<hd.sheet.rows.length&&out.length<2;r++){const v=String(hd.sheet.rows[r][idx]??"").trim();if(v)out.push(v)}return out.join("  ·  ")};
+/* etapa "Associar colunas": devolve {chave:{idx,kind}} ou null (cancelado) */
+function mapearColunas(file,hd,tpl,{analise=false}={}){
+  return new Promise(resolve=>{
+    let result=null;const hdr=hd.hdr,cur={};tpl.fields.forEach(f=>{cur[f.key]=hd.map[f.key]?{...hd.map[f.key]}:{idx:-1,kind:null}});
+    const optHtml=f=>`<option value="-1">— não importar —</option>`+hdr.map((h,i)=>h?`<option value="${i}"${cur[f.key].idx===i?" selected":""}>${esc(h)}</option>`:"").join("");
+    const stHtml=k=>{const c=cur[k];if(c.idx<0)return`<span class="badge warn">${tpl.fields.find(f=>f.key===k).req?"obrigatório":"sem coluna"}</span>`;const[cl,tx]=TPL_KIND[c.kind]||TPL_KIND.manual;return`<span class="badge ${cl}">${tx}</span>`};
+    const livres=()=>{const u=new Set(Object.values(cur).map(c=>c.idx));return hdr.map((h,i)=>({h,i})).filter(x=>x.h&&!u.has(x.i)).map(x=>x.h)};
+    modal({wide:true,title:(analise?"Análise da planilha — ":"Associar colunas — ")+file.name,cancel:analise?null:"Cancelar importação",ok:analise?"Fechar":"Confirmar associação",onClose:()=>resolve(result),
+     body:`<div class="note">Template <b>${esc(tpl.nome)}</b> · aba <b>${esc(hd.sheet.name)}</b> · cabeçalho na linha ${hd.idx+1}.
+      ${analise?"Mostra como as colunas seriam associadas aos campos esperados (nada é importado).":"Confirme a associação entre os <b>campos esperados</b> e as <b>colunas encontradas</b>. Campos com * são obrigatórios; os demais ficam em branco/zero se não houver coluna."}</div>
+      <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="g"><thead><tr><th>Campo esperado</th><th>Coluna da planilha</th><th>Exemplo de valores</th><th>Situação</th></tr></thead><tbody>
+      ${tpl.fields.map(f=>`<tr><td><b>${esc(f.label)}</b>${f.req?' <span class="req" title="Obrigatório">*</span>':""}<div class="sub">${({t:"texto",i:"inteiro",m:"valor (R$)",d:"decimal",p:"percentual"})[f.type]||f.type}</div></td>
+       <td><select data-tf="${f.key}"${analise?" disabled":""}>${optHtml(f)}</select></td><td class="sub" data-sm="${f.key}" style="white-space:normal;max-width:260px">${esc(tplAmostra(hd,cur[f.key].idx))}</td><td data-st="${f.key}">${stHtml(f.key)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="sub" id="mpLivres" style="margin-top:8px"></div>
+      ${analise?"":`<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="mpLembrar" checked> Lembrar estas associações para as próximas planilhas (o sistema aprende os nomes de coluna)</label>`}
+      <div class="err" id="mpErr"></div>`,
+     onOk:analise?undefined:async()=>{
+       const e=t=>{$("#mpErr").textContent=t;return false};
+       const falta=tpl.fields.filter(f=>f.req&&cur[f.key].idx<0);if(falta.length)return e("Associe uma coluna aos campos obrigatórios: "+falta.map(f=>f.label).join(", ")+".");
+       const dup=new Map();for(const f of tpl.fields){const i=cur[f.key].idx;if(i<0)continue;if(dup.has(i))return e(`A coluna “${hdr[i]}” está associada a dois campos (${dup.get(i)} e ${f.label}).`);dup.set(i,f.label)}
+       result=Object.fromEntries(tpl.fields.filter(f=>cur[f.key].idx>=0).map(f=>[f.key,{...cur[f.key]}]));
+       if($("#mpLembrar")?.checked){
+         const ap=JSON.parse(JSON.stringify((S.tpl[tpl.id]&&S.tpl[tpl.id].aprendidos)||{})),novos={};
+         tpl.fields.forEach(f=>{const c=cur[f.key];if(c.idx<0)return;const n=norm(hdr[c.idx]);
+           if(n===norm(f.label)||f.alias.map(norm).includes(n))return;
+           (ap[f.key]??=[]);if(!ap[f.key].map(norm).includes(n)){ap[f.key].push(hdr[c.idx]);novos[f.label]=hdr[c.idx]}});
+         if(Object.keys(novos).length)await salvarTplAprendidos(tpl.id,ap,novos,file.name);
+       }
+     }});
+    const root=$("#modalRoot");
+    const upd=()=>{root.querySelector("#mpLivres").innerHTML=livres().length?`Colunas da planilha sem campo (ignoradas): <b>${livres().map(esc).join("</b>, <b>")}</b>`:"Todas as colunas com título foram associadas."};
+    upd();
+    root.querySelectorAll("select[data-tf]").forEach(sel=>sel.addEventListener("change",()=>{
+      const k=sel.dataset.tf,i=Number(sel.value),prev=hd.map[k];
+      cur[k]=i<0?{idx:-1,kind:null}:{idx:i,kind:prev&&prev.idx===i?prev.kind:"manual"};
+      root.querySelector(`[data-sm="${k}"]`).textContent=tplAmostra(hd,i);root.querySelector(`[data-st="${k}"]`).innerHTML=stHtml(k);upd()}));
+  });
+}
+async function salvarTplAprendidos(id,ap,novos,arquivo){
+  const doc={aprendidos:ap,em:Date.now(),por:S.me.id||""};
+  if(S.db)await S.db.doc("templates/"+id).set(doc);S.tpl[id]=doc;
+  audit("Configurações","Template de dados: nomes de coluna aprendidos",`${TEMPLATES[id].nome} · ${arquivo}`,null,novos);
+}
 async function parseIPFile(file){
   let sheets;try{sheets=await readTable(file)}catch(e){return{file,err:`Não foi possível ler o arquivo: ${esc(e.message||e)}`}}
-  const need=IPCOLS.map(c=>c[0]);
-  const hd=findHeader(sheets,["COMPETENCIA","CONTA CONTRATO"]);
-  if(!hd)return{file,err:`Planilha fora do padrão: não encontrei o cabeçalho com <b>COMPETENCIA</b> e <b>CONTA CONTRATO</b>.`};
-  const miss=need.filter(c=>!hd.hdr.includes(c));
-  if(miss.length)return{file,err:`Colunas ausentes na aba <b>${esc(hd.sheet.name)}</b>: ${miss.map(esc).join(", ")}.`};
-  const ix=Object.fromEntries(IPCOLS.map(([n,k])=>[k,hd.hdr.indexOf(n)]));
+  const tpl=tplDef("ip");
+  const hd=findHeaderTpl(sheets,tpl);
+  if(!hd)return{file,err:`Planilha fora do padrão: não identifiquei a linha de cabeçalho (preciso reconhecer ao menos 3 campos do template <b>${esc(tpl.nome)}</b>). Veja em Configurações › Templates de dados › Analisar planilha.`};
+  let map=hd.map;
+  const pede=tpl.fields.some(f=>f.req&&!map[f.key])||Object.values(map).some(m=>m.kind==="aproximado");
+  if(pede){map=await mapearColunas(file,hd,tpl);if(!map)return{file,err:"Associação de colunas cancelada."}}
+  const ix=Object.fromEntries(tpl.fields.map(f=>[f.key,map[f.key]?map[f.key].idx:-1]));
+  const assoc=`${Object.keys(map).length}/${tpl.fields.length} campos`;
   const byComp={},bad=[];
   hd.sheet.rows.slice(hd.idx+1).forEach((r,i)=>{
-    const g=k=>r[ix[k]];
+    const g=k=>ix[k]>=0?r[ix[k]]:undefined;
     const conta=String(g("conta")??"").trim(),parc=String(g("parceiro")??"").trim();
     if(!conta&&!parc)return;
     const comp=String(g("comp")??"").replace(/\D/g,"");
@@ -429,7 +528,7 @@ async function parseIPFile(file){
   });
   const n=Object.values(byComp).reduce((s,a)=>s+a.length,0);
   if(!n)return{file,err:"Nenhuma linha válida encontrada (COMPETENCIA deve ser AAAACC, ex.: 202609)."};
-  return{file,sheet:hd.sheet.name,byComp,bad,n};
+  return{file,sheet:hd.sheet.name,byComp,bad,n,assoc};
 }
 async function importIP(files){
   files=[].concat(files||[]);if(!files.length)return;
@@ -458,7 +557,7 @@ async function importIP(files){
   const nMun=c=>Object.keys(grp[c]).length;
   const body=`
    <table class="g"><thead><tr><th>Arquivo</th><th>Aba</th><th class="num">Linhas</th><th>Situação</th></tr></thead><tbody>
-   ${res.map(r=>`<tr><td>${esc(r.file.name)}</td><td>${r.err?"":esc(r.sheet)}</td><td class="num">${r.err?"—":r.n}</td><td>${r.err?`<span class="badge warn">ignorado</span> <span class="sub">${r.err}</span>`:'<span class="badge ok">lido</span>'}</td></tr>`).join("")}</tbody></table>
+   ${res.map(r=>`<tr><td>${esc(r.file.name)}</td><td>${r.err?"":esc(r.sheet)}</td><td class="num">${r.err?"—":r.n}</td><td>${r.err?`<span class="badge warn">ignorado</span> <span class="sub">${r.err}</span>`:`<span class="badge ok">lido</span> <span class="sub">${r.assoc}</span>`}</td></tr>`).join("")}</tbody></table>
    <table class="g"><thead><tr><th>Competência</th><th class="num">Municípios</th><th class="num">Linhas</th><th class="num">Valor total IP</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
    ${comps.map(c=>{const rs=novos(c);const nc=conf.filter(x=>x.c===c).length;return`<tr><td>${esc(c)}</td><td class="num">${nMun(c)}</td><td class="num">${rs.length}</td><td class="num">${fm(ipSoma(rs,"valorTotalIp"))}</td><td class="num">${fm(ipSoma(rs,"saldo"))}</td><td>${nc?`<span class="badge warn">${nc} já lançado(s)</span>`:S.ip[c]?'<span class="badge ok">acrescenta</span>':'<span class="badge ok">nova</span>'}</td></tr>`}).join("")}</tbody></table>
    ${conf.length?`<div class="note warn"><b>Já existe valor lançado para ${conf.length} município(s) na mesma competência.</b> Confira abaixo. Ao confirmar, os valores <b>atuais</b> serão substituídos pelos <b>novos</b>; para desistir, cancele a operação (nada será importado).</div>
@@ -1327,11 +1426,24 @@ function viewUsuarios(){
 const temaAtual=()=>document.documentElement.getAttribute("data-tema")==="escuro"?"escuro":"claro";
 function setTema(v){if(v==="escuro")document.documentElement.setAttribute("data-tema","escuro");else document.documentElement.removeAttribute("data-tema");
   try{v==="escuro"?localStorage.setItem("gfa_tema","escuro"):localStorage.removeItem("gfa_tema")}catch(e){}}
+const TPL_TIPO={t:"texto",i:"inteiro",m:"valor (R$)",d:"decimal",p:"percentual"};
+function viewTemplates(adm){
+  return Object.keys(TEMPLATES).map(id=>{const tpl=tplDef(id);return`<div style="max-width:1100px">
+   <div class="sec-title"><h2>Template: ${esc(tpl.nome)}</h2><span class="sub">campos esperados × colunas encontradas</span></div>
+   <div class="card pad"><div class="sub" style="margin-bottom:8px">Ao importar uma planilha, o GFA localiza a linha de cabeçalho, associa cada coluna a um campo deste template e, quando há dúvida (nome diferente ou aproximado), pede a confirmação antes de importar.
+    Associações confirmadas à mão ficam <b>aprendidas</b> e passam a ser reconhecidas automaticamente. Substituição de dados: por <b>competência</b> e <b>município</b>, como antes.</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri sm" data-tplan="${id}">Analisar planilha…</button><span class="sub">Mostra como as colunas de um arquivo seriam associadas, sem importar.</span></div>
+    <input type="file" id="tplFile" data-tpl="${id}" accept=".xlsx,.xls,.csv" hidden></div>
+   <div class="card"><div class="gridwrap"><table class="g"><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Nomes aceitos</th>${adm?"<th>Adicionar nome</th>":""}</tr></thead><tbody>
+   ${tpl.fields.map(f=>`<tr><td><b>${esc(f.label)}</b></td><td class="sub">${TPL_TIPO[f.type]||f.type}</td><td>${f.req?'<span class="badge ok">sim</span>':'<span class="sub">não</span>'}</td>
+    <td style="white-space:normal;min-width:300px">${f.padrao.map(a=>`<span class="badge">${esc(a)}</span>`).join(" ")}${f.aprendidos.map((a,i)=>` <span class="badge ok" title="aprendido">${esc(a)}${adm?` <a href="#" data-tplrm="${id}|${f.key}|${i}" title="Remover" style="text-decoration:none">✕</a>`:""}</span>`).join("")}</td>
+    ${adm?`<td><input type="text" data-tpladdin="${f.key}" placeholder="novo nome" style="width:150px"> <button class="btn sm" data-tpladd="${id}|${f.key}">+</button></td>`:""}</tr>`).join("")}
+   </tbody></table></div></div></div>`}).join("")}
 function viewConfig(){
   const adm=can("admin")&&!!S.db;
   const ids=Object.keys(S.perfis);resolveNames(ids);
   const sub=S.ui.cfg||"acesso";
-  const tabs=[["acesso","Meu acesso"],...(adm?[["usuarios","Usuários e perfis"]]:[]),["impressao","Impressão"],["municipios","Municípios"],...(window.GFA_LOCAL?[["local","Dados locais"]]:[])];
+  const tabs=[["acesso","Meu acesso"],...(adm?[["usuarios","Usuários e perfis"]]:[]),["impressao","Impressão"],["templates","Templates de dados"],["municipios","Municípios"],...(window.GFA_LOCAL?[["local","Dados locais"]]:[])];
   let h=`<nav class="subtabs">${tabs.map(([k,l])=>`<button class="${k===sub?"on":""}" data-cfg="${k}">${l}</button>`).join("")}</nav>`;
   if(sub==="local"&&window.GFA_LOCAL){const inf=GFA_LOCAL.info();h+=`<div style="max-width:820px">
    <div class="sec-title"><h2>Dados locais</h2><span class="sub">${inf.docs} documento(s) · ${inf.kb} KB · somente neste navegador</span></div>
@@ -1342,6 +1454,7 @@ function viewConfig(){
     <div><b>Limpar</b><div class="sub">Apaga todos os dados locais deste navegador.</div><button class="btn danger" id="locClr" style="margin-top:6px">Limpar dados locais</button></div>
    </div></div>`}
   else if(sub==="usuarios"&&adm)h+=viewUsuarios();
+  else if(sub==="templates")h+=viewTemplates(adm);
 
   else if(sub==="acesso"||sub==="usuarios")h+=`<div style="max-width:820px">
    <div class="sec-title"><h2>Meu acesso</h2></div>
@@ -1465,6 +1578,11 @@ M.addEventListener("change",e=>{const t=e.target,id=t.id,f=S.ui.ip,p=S.ui.pr;
   else if(id==="cdTipo"){S.ui.cd.tipo=t.value;S.ui.cd.focus=null;render()}
   else if(id==="coComp"){S.ui.co.comp=t.value;S.ui.co.focus=null;render()}
   else if(id==="paTipo"){S.ui.pa.tipo=t.value;S.ui.pa.focus=null;render()}else if(id==="paSt"){S.ui.pa.st=t.value;S.ui.pa.focus=null;render()}
+  else if(id==="tplFile"&&t.files.length){const f=t.files[0],tid=t.dataset.tpl;t.value="";(async()=>{
+    let sheets;try{sheets=await readTable(f)}catch(er){return modalMsg("Não foi possível ler",esc(er.message||er))}
+    const tpl=tplDef(tid),hd=findHeaderTpl(sheets,tpl);
+    if(!hd)return modalMsg("Cabeçalho não identificado",`Não reconheci ao menos 3 campos do template <b>${esc(tpl.nome)}</b> nas primeiras 40 linhas de <b>${esc(f.name)}</b>. Adicione os nomes de coluna desta planilha em “Adicionar nome” e tente de novo.`);
+    mapearColunas(f,hd,tpl,{analise:true})})()}
   else if(id==="ipFile"&&t.files.length){const fs=[...t.files];t.value="";importIP(fs)}
   else if(id==="prFile"&&t.files[0]){importPredios(t.files[0]);t.value=""}
   else if(id==="munFile"&&t.files[0]){importMun(t.files[0]);t.value=""}
@@ -1526,6 +1644,13 @@ M.addEventListener("click",async e=>{const t=e.target.closest("button,th,a,[data
   else if(id==="paNew")parcForm();
   else if(t.dataset.edit)parcForm(S.parc.find(p=>p.id===t.dataset.edit));
   else if(t.dataset.enc)encerrar(t.dataset.enc);
+  else if(t.dataset.tplan){$("#tplFile").click()}
+  else if(t.dataset.tplrm){e.preventDefault();const[id0,k,i]=t.dataset.tplrm.split("|");const ap=JSON.parse(JSON.stringify(S.tpl[id0]?.aprendidos||{}));const nome=(ap[k]||[])[Number(i)];if(nome!=null){ap[k].splice(Number(i),1);if(!ap[k].length)delete ap[k];
+    S.db.doc("templates/"+id0).set({aprendidos:ap,em:Date.now(),por:S.me.id||""}).then(()=>{audit("Configurações","Template de dados: nome removido",TEMPLATES[id0].nome+" · "+k,{nome},null);toast("Nome removido")})}}
+  else if(t.dataset.tpladd){const[id0,k]=t.dataset.tpladd.split("|");const inp=document.querySelector(`[data-tpladdin="${k}"]`);const nome=inp.value.trim();if(!nome)return;
+    const f=tplDef(id0).fields.find(x=>x.key===k);if(f.alias.map(norm).includes(norm(nome))||norm(nome)===norm(f.label))return toast("Esse nome já é aceito.");
+    const ap=JSON.parse(JSON.stringify(S.tpl[id0]?.aprendidos||{}));(ap[k]??=[]).push(nome);
+    S.db.doc("templates/"+id0).set({aprendidos:ap,em:Date.now(),por:S.me.id||""}).then(()=>{audit("Configurações","Template de dados: nome adicionado",TEMPLATES[id0].nome+" · "+f.label,null,{nome});toast("Nome adicionado")})}
   else if(id==="myPw")setMyPw();else if(id==="uCreate")criarUsuario();
   else if(t.dataset.prerm){const p=(S.preUsers||[]).find(x=>x.id===t.dataset.prerm);if(p)modal({title:"Remover pré-cadastro",body:`Remover o pré-cadastro de <b>${esc(p.nome)}</b> (${esc(PERFIS[p.perfil])})?`,ok:"Remover",danger:true,onOk:async()=>{await S.db.doc("config/pre_usuarios").set({items:S.preUsers.filter(x=>x.id!==p.id),em:Date.now()});audit("Configurações","Remoção de pré-cadastro",p.nome,{perfil:PERFIS[p.perfil]},null);toast("Pré-cadastro removido")}})}
   else if(t.dataset.corrlist){const [c,cod]=t.dataset.corrlist.split("|");corrList(c,cod)}
